@@ -74,8 +74,11 @@ required check.
 `[opened, synchronize, reopened, labeled, unlabeled]`, `merge_group`, and `push` with
 `branches: [main]`. No `workflow_dispatch`, no `edited`, and no `branches:` or `paths:` filter on
 `pull_request` or `merge_group`. Concurrency group
-`ci-${{ github.workflow }}-${{ github.ref }}` with
+`ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}` with
 `cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}`.
+A push to `main` takes its commit SHA as its group, so every commit on `main` gets its own run: GitHub
+keeps one pending run per group and cancels the pending run it replaces, whatever
+`cancel-in-progress` says, so a shared `main` group skips commits merged in quick succession.
 *Evidence:* urzua BUG-222, BUG-223, BUG-15 (label events), garita RFC-4 §1; urzua `ci.yml` header on
 why a filtered required check deadlocks a merge. *How:* **stated** (triggers and concurrency belong to
 the calling workflow), and checked by the **shared** `workflow-lint` action.
@@ -291,4 +294,5 @@ Each unit lands with its tests and is adopted by one project before the next sta
 > |---|---|---|
 > | 2026-11-25 | R2 states that `push` carries `branches: [main]` and the banned filters are those on `pull_request` and `merge_group`; R9 states that a tag ruleset blocks update and deletion but never creation, as §3 and §5 already do. **Why:** review found each rule could be read against another part of this record; neither changes what a project must do. | **structural** |
 | 2026-11-25 | `Status` set to `Accepted`. **Why:** the maintainer accepted the record. Their words, relayed from the URZUAHQ thread: "in terms of the platform PR 1, that is acceptable. Let's go merge that in and get started with the next steps." No row of §6 was marked, so its recommendations stand. Open questions 2 to 6 are accepted as recommended: hand-cut tags until `publish-release.yml` exists; Renovate org-wide; one release App per repository; agent-cli-kit keeps hand-cut tags and skips R6–R8; urzua moves to edition 2024 after its `v1.1.0` work, in its own pull request. | **substantive** |
+> | 2026-11-28 | R2's concurrency group takes the commit SHA on a `push`, so every commit pushed to `main` gets its own run; `workflow-lint` and this repository's `ci.yml` follow, and the caller template follows once it pins the tag that carries this linter. **Why:** with one group per ref, a third push to `main` while a run is in progress cancels the pending run of the second, so that commit is never checked on `main`. The maintainer approved the change. Their words, relayed from the URZUAHQ thread: "Yes to all five", answering "Change the CI standard so every commit pushed to main gets its own run". An adopter changes its `ci.yml` group when it bumps to the tag that carries this. | **substantive** |
 > | 2026-11-25 | Build step 2's `workflow-lint` is a composite action, not a reusable workflow, and checks R1 as well. **Why:** an action finds its own script through `github.action_path`, while a reusable workflow would have to pin this repository's SHA from inside the commit that creates it (§3). The rules it checks are unchanged. | **structural** |
