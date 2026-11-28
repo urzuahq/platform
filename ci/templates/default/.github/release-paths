@@ -1,0 +1,6 @@
+# Path prefixes whose change can alter what a user installs (RFC-1 R6).
+# A pull request touching one adds a .changeset/*.md fragment or carries
+# the no-changeset label.
+src/
+README.md
+LICENSE
