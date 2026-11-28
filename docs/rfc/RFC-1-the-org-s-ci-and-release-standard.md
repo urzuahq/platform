@@ -107,8 +107,8 @@ pin test.
 **R6. Changesets are the only release trigger** (**release**). A pull request touching a path listed
 in `.github/release-paths` adds a `.changeset/*.md` fragment or carries the `no-changeset` label, read
 live from the API. Commit messages never decide a version (`ignore_conventional_commits = true`).
-*Evidence:* urzua ADR-48, ADR-49, BUG-34, garita RFC-4 §3. *How:* **shared** reusable workflow
-`changeset.yml`; `release-paths` stays in each project.
+*Evidence:* urzua ADR-48, ADR-49, BUG-34, garita RFC-4 §3. *How:* **shared** action
+`changeset`; `release-paths` stays in each project.
 
 **R7. A release is a pull request, and merging it publishes** (**release**). On each push to `main`,
 `prepare-release` opens or updates one PR from `release`, using a GitHub App installation token
@@ -175,7 +175,7 @@ a 15-minute job kept timing out), garita RFC-4 §2 (one job while the suite runs
 - Tags never move: a tag ruleset on `refs/tags/v*` blocks update and deletion, with no bypass actor.
   No moving `v1` tag.
 - A caller pins the full commit SHA of a tag, with the tag in a comment:
-  `uses: urzuahq/platform/.github/workflows/changeset.yml@<40-hex-sha> # v1.2.0`. Never a branch, never
+  `uses: urzuahq/platform/ci/actions/changeset@<40-hex-sha> # v1.2.0`. Never a branch, never
   a bare tag. `workflow-lint` fails on any other form.
 - A shared workflow cannot use `./` to reach this repository's actions or scripts: in a called
   workflow `./` is the caller's checkout. Each shared workflow therefore references this repository's
@@ -258,7 +258,7 @@ Each unit lands with its tests and is adopted by one project before the next sta
 | 3 | `ci-gate` for callers | action | agent-cli-kit (has no aggregate gate) | low |
 | 4 | `install-knope`, `install-nextest`, `install-cargo-tools` with pin tests | actions | garita | medium |
 | 5 | `agent-cli-contract.yml` | reusable workflow | garita, then urzua (its open contract fix) | medium |
-| 6 | `changeset.yml` | reusable workflow | garita | medium |
+| 6 | `changeset` | action | garita | medium |
 | 7 | `rust.yml` (lint, build, test matrix, shards) | reusable workflow | garita, then urzua around its own acceptance and gate jobs | medium |
 | 8 | `node.yml` | reusable workflow | decision-agent-kit | low |
 | 9 | `prepare-release.yml` | reusable workflow, App secrets | garita | high: line-by-line review |
@@ -293,6 +293,7 @@ Each unit lands with its tests and is adopted by one project before the next sta
 > | Date | Change | Class |
 > |---|---|---|
 > | 2026-11-25 | R2 states that `push` carries `branches: [main]` and the banned filters are those on `pull_request` and `merge_group`; R9 states that a tag ruleset blocks update and deletion but never creation, as §3 and §5 already do. **Why:** review found each rule could be read against another part of this record; neither changes what a project must do. | **structural** |
-| 2026-11-25 | `Status` set to `Accepted`. **Why:** the maintainer accepted the record. Their words, relayed from the URZUAHQ thread: "in terms of the platform PR 1, that is acceptable. Let's go merge that in and get started with the next steps." No row of §6 was marked, so its recommendations stand. Open questions 2 to 6 are accepted as recommended: hand-cut tags until `publish-release.yml` exists; Renovate org-wide; one release App per repository; agent-cli-kit keeps hand-cut tags and skips R6–R8; urzua moves to edition 2024 after its `v1.1.0` work, in its own pull request. | **substantive** |
+> | 2026-11-25 | `Status` set to `Accepted`. **Why:** the maintainer accepted the record. Their words, relayed from the URZUAHQ thread: "in terms of the platform PR 1, that is acceptable. Let's go merge that in and get started with the next steps." No row of §6 was marked, so its recommendations stand. Open questions 2 to 6 are accepted as recommended: hand-cut tags until `publish-release.yml` exists; Renovate org-wide; one release App per repository; agent-cli-kit keeps hand-cut tags and skips R6–R8; urzua moves to edition 2024 after its `v1.1.0` work, in its own pull request. | **substantive** |
 > | 2026-11-28 | R2's concurrency group takes the commit SHA on a `push`, so every commit pushed to `main` gets its own run; `workflow-lint` and this repository's `ci.yml` follow, and the caller template follows once it pins the tag that carries this linter. **Why:** with one group per ref, a third push to `main` while a run is in progress cancels the pending run of the second, so that commit is never checked on `main`. The maintainer approved the change. Their words, relayed from the URZUAHQ thread: "Yes to all five", answering "Change the CI standard so every commit pushed to main gets its own run". An adopter changes its `ci.yml` group when it bumps to the tag that carries this. | **substantive** |
 > | 2026-11-25 | Build step 2's `workflow-lint` is a composite action, not a reusable workflow, and checks R1 as well. **Why:** an action finds its own script through `github.action_path`, while a reusable workflow would have to pin this repository's SHA from inside the commit that creates it (§3). The rules it checks are unchanged. | **structural** |
+> | 2026-11-28 | Build step 6's `changeset` is a composite action, not a reusable workflow. **Why:** an action finds its own script through `github.action_path`, so the logic has planted tests, and the caller's job keeps the name `changeset` that R1 exempts off pull requests. What a project must do is unchanged. The maintainer chose it. Their answer: "action" (status-page decision 89). | **structural** |

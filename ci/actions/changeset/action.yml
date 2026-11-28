@@ -1,0 +1,51 @@
+name: changeset
+description: >-
+  RFC-1 R6's gate: a pull request that touches a path listed in the caller's
+  release-paths file adds a changeset fragment or carries the opt-out label,
+  read live from the API. Only for a job guarded by
+  `if: github.event_name == 'pull_request'`. The caller checks out with
+  `fetch-depth: 0` and `persist-credentials: false`, and grants `contents: read`
+  and `pull-requests: read`.
+
+inputs:
+  release-paths:
+    description: >-
+      The file listing the path prefixes that need a changeset, one per line;
+      blank lines and lines starting with `#` are ignored.
+    required: false
+    default: .github/release-paths
+  changeset-dir:
+    description: The directory holding changeset fragments.
+    required: false
+    default: .changeset
+  label:
+    description: The pull request label that opts out of a changeset.
+    required: false
+    default: no-changeset
+  token:
+    description: A token that can read the pull request's labels.
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: require a changeset for a release path
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        BASE_REF: ${{ github.event.pull_request.base.ref }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+        RELEASE_PATHS: ${{ inputs.release-paths }}
+        CHANGESET_DIR: ${{ inputs.changeset-dir }}
+        LABEL: ${{ inputs.label }}
+        GH_TOKEN: ${{ inputs.token }}
+        SCRIPT: ${{ github.action_path }}/../../scripts/changeset.sh
+      run: |
+        set -euo pipefail
+        if [ "$EVENT_NAME" != "pull_request" ]; then
+          echo "::error::changeset runs on pull_request only; guard the job with: if: github.event_name == 'pull_request' (RFC-1 R1 exempts the changeset job off pull requests)"
+          exit 2
+        fi
+        "$SCRIPT" "$RELEASE_PATHS" "$BASE_REF"
