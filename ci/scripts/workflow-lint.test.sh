@@ -69,8 +69,9 @@ violates R5.pin r5-pin-tag.yml
 violates R5.pin r5-pin-comment.yml
 violates R5.pin r5-pin-docker.yml
 
-tpl="$here/../templates/default/.github/workflows/ci.yml"
-expect 0 "the default caller template is clean" --ci-workflow "$tpl" "$tpl"
+# The template lints clean under the workflow-lint tag it pins (the tagged-actions
+# job); until it pins the tag carrying R2's per-commit group, only that rule fires here.
+violates R2.concurrency ../../../templates/default/.github/workflows/ci.yml
 
 expect 2 "invalid YAML" --ci-workflow "$fx/invalid-yaml.yml" "$fx/invalid-yaml.yml"
 expect 2 "a top level that is not a mapping" --ci-workflow "$fx/not-a-mapping.yml" "$fx/not-a-mapping.yml"
