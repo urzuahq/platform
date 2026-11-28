@@ -24,7 +24,7 @@ SAFE_REFS = {
     "github.repository", "github.sha", "github.run_id", "github.workspace",
     "runner.temp", "runner.os", "runner.arch",
 }
-CONCURRENCY_GROUP = "ci-${{ github.workflow }}-${{ github.ref }}"
+CONCURRENCY_GROUP = "ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}"
 CONCURRENCY_CANCEL = (
     "${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"
 )

@@ -54,6 +54,7 @@ violates R2.no-dispatch r2-no-dispatch.yml
 violates R2.no-filter r2-no-filter-pull-request.yml
 violates R2.no-filter r2-no-filter-push.yml
 violates R2.concurrency r2-concurrency-group.yml
+violates R2.concurrency r2-concurrency-group-ref.yml
 violates R2.concurrency r2-concurrency-cancel.yml
 violates R1.gate-job r1-gate-missing.yml
 violates R1.gate-job r1-gate-if.yml
