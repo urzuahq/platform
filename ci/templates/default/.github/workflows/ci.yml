@@ -12,7 +12,7 @@ permissions:
 
 # Only a new commit cancels a run (urzuahq/platform RFC-1 R2).
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 jobs:
@@ -56,7 +56,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: urzuahq/platform/ci/actions/workflow-lint@df7f9823006d6d9a6244c869bb03dc3c6c4136a4 # v0.2.0
+      - uses: urzuahq/platform/ci/actions/workflow-lint@897021aff606c9d377b99ff203e528449ba7b9f4 # v0.5.0
 
   # The one required check: fails on any failed, cancelled or skipped job.
   ci:
@@ -66,6 +66,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: urzuahq/platform/ci/actions/ci-gate@df7f9823006d6d9a6244c869bb03dc3c6c4136a4 # v0.2.0
+      - uses: urzuahq/platform/ci/actions/ci-gate@897021aff606c9d377b99ff203e528449ba7b9f4 # v0.5.0
         with:
           needs: ${{ toJSON(needs) }}
