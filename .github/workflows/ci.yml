@@ -49,10 +49,10 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: ci/templates
-      - uses: urzuahq/platform/ci/actions/workflow-lint@df7f9823006d6d9a6244c869bb03dc3c6c4136a4 # v0.2.0
+      - uses: urzuahq/platform/ci/actions/workflow-lint@897021aff606c9d377b99ff203e528449ba7b9f4 # v0.5.0
         with:
           working-directory: ci/templates/default
-      - uses: urzuahq/platform/ci/actions/ci-gate@df7f9823006d6d9a6244c869bb03dc3c6c4136a4 # v0.2.0
+      - uses: urzuahq/platform/ci/actions/ci-gate@897021aff606c9d377b99ff203e528449ba7b9f4 # v0.5.0
         with:
           needs: '{"checks":{"result":"success"},"workflow-lint":{"result":"success"}}'
 
