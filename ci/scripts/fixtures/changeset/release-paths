@@ -1,0 +1,2 @@
+# No path here exists, so the tagged action takes its no-release-path branch.
+ci/scripts/fixtures/changeset/absent/
