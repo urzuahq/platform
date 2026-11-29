@@ -12,8 +12,9 @@ scripts-test:
 	ci/scripts/tool-pins.test.sh
 	ci/scripts/contract-pin.test.sh
 	ci/scripts/changeset.test.sh
+	agents/identity/identity.test.sh
 
 shellcheck:
-	shellcheck ci/scripts/*.sh
+	shellcheck ci/scripts/*.sh agents/identity/mint-token agents/identity/git-credential-urzuahq-agents agents/identity/gh-agent agents/identity/identity.test.sh
 
 ci: shellcheck scripts-test
