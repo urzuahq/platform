@@ -3,12 +3,12 @@ schema_version: 1
 # A shared unit reaches a caller only through a tag the maintainer cuts, so core
 # merges without a person. .github/workflows/** and .garita/** are guarded by
 # construction (garita RFC-3 §3), which covers every reusable workflow.
-# Agents open pull requests as the maintainer's account, so the author counts.
+# .github/CODEOWNERS names the maintainer on exactly the guarded paths below.
 risk:
   classes:
     - { name: routine, approvals: 0 }
     - { name: core, approvals: 0 }
-    - { name: guarded, approvals: 1, author_counts: true }
+    - { name: guarded, approvals: 1, author_counts: false }
   default: guarded
   protected:
     - ".github/**"
