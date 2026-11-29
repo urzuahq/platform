@@ -3,21 +3,41 @@
 
 usage: python3 -I workflow-lint.py [--ci-workflow PATH] [--default-branch NAME]
                                    [--workflows-dir DIR] [FILE ...]
+       python3 -I workflow-lint.py --list-rules
 
 The ci workflow gets the R1 and R2 rules; every workflow file gets the R4 and
 R5 rules. FILE arguments replace the glob of DIR/*.yml and DIR/*.yaml, and the
 ci workflow is always checked. Every finding is printed, as a GitHub annotation
 and as a plain line.
 
+--list-rules prints every rule id with the file set it applies to and a
+summary, as one JSON array, and checks nothing.
+
 exit: 0 clean; 1 findings; 2 bad invocation, unreadable file or invalid YAML.
 """
 import argparse
 import glob
+import json
 import re
 import sys
 
 import yaml
 
+RULES = {
+    "R1.gate-job": ("ci", "the last job is ci, with if: always(), and needs every other job"),
+    "R2.pull-request-types": ("ci", "pull_request runs on opened, synchronize, reopened, labeled and unlabeled only"),
+    "R2.merge-group": ("ci", "merge_group is a trigger"),
+    "R2.push-branches": ("ci", "push is limited to the default branch"),
+    "R2.no-dispatch": ("ci", "workflow_dispatch is not a trigger"),
+    "R2.no-filter": ("ci", "pull_request and merge_group have no branches or paths filter"),
+    "R2.concurrency": ("ci", "the concurrency group and cancel-in-progress are RFC-1 R2's expressions"),
+    "R4.permissions": ("all", "top-level permissions exist and grant no write"),
+    "R4.timeout": ("all", "every job sets timeout-minutes"),
+    "R4.secrets-inherit": ("all", "no job passes secrets: inherit"),
+    "R4.persist-credentials": ("all", "actions/checkout sets persist-credentials: false"),
+    "R4.expression-in-run": ("all", "run: scripts reach event data through env:, not ${{ }}"),
+    "R5.pin": ("all", "every uses: is a 40-hex commit SHA or an image digest, with a # <version> comment"),
+}
 PR_TYPES = {"opened", "synchronize", "reopened", "labeled", "unlabeled"}
 FILTER_KEYS = ("branches", "branches-ignore", "paths", "paths-ignore")
 SAFE_REFS = {
@@ -253,11 +273,16 @@ def main():
     ap.add_argument("--ci-workflow", default=".github/workflows/ci.yml")
     ap.add_argument("--default-branch", default="main")
     ap.add_argument("--workflows-dir", default=".github/workflows")
+    ap.add_argument("--list-rules", action="store_true")
     ap.add_argument("files", nargs="*")
     try:
         args = ap.parse_args()
     except SystemExit as e:
         return 2 if e.code else 0
+
+    if args.list_rules:
+        print(json.dumps([{"id": k, "applies_to": v[0], "summary": v[1]} for k, v in RULES.items()]))
+        return 0
 
     files = args.files or sorted(
         glob.glob(args.workflows_dir + "/*.yml") + glob.glob(args.workflows_dir + "/*.yaml"))

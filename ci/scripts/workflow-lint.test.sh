@@ -72,6 +72,16 @@ violates R5.pin r5-pin-docker.yml
 tpl="$here/../templates/default/.github/workflows/ci.yml"
 expect 0 "the default caller template is clean" --ci-workflow "$tpl" "$tpl"
 
+listed="$(run --list-rules | "$py" -I -c 'import json,sys; print("\n".join(sorted(r["id"] for r in json.load(sys.stdin))))')"
+used="$(grep -o '"R[0-9]\.[a-z-]*"' "$lint" | tr -d '"' | sort -u | grep -vxF -f <(printf '%s\n' "$listed") || true)"
+emitted="$(grep -o 'self.add([^"]*"R[0-9]\.[a-z-]*"' "$lint" | grep -o 'R[0-9]\.[a-z-]*' | sort -u)"
+if [ -z "$used" ] && [ "$listed" = "$emitted" ]; then
+  echo "  ok    --list-rules lists exactly the rule ids the linter emits"
+else
+  echo "  FAIL  --list-rules and the emitted rule ids differ: listed [$listed] emitted [$emitted]"
+  fail=1
+fi
+
 expect 2 "invalid YAML" --ci-workflow "$fx/invalid-yaml.yml" "$fx/invalid-yaml.yml"
 expect 2 "a top level that is not a mapping" --ci-workflow "$fx/not-a-mapping.yml" "$fx/not-a-mapping.yml"
 expect 2 "a missing ci workflow" --ci-workflow "$fx/absent.yml" "$fx/clean.yml"
