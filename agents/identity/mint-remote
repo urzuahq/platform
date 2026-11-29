@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# The forced command for another host's key, on the host that holds the App
+# key. It mints only for the repositories named as its arguments. The client
+# sends `mint-token [repo...]`; naming none means every allowed repository.
+#
+# ~/.ssh/authorized_keys:
+#   restrict,from="<ip>",command="<dir>/mint-remote <repo>..." ssh-ed25519 AAAA... <comment>
+set -euo pipefail
+export LC_ALL=C
+
+# No override: sshd runs this after the login shell's startup files, so nothing in the
+# environment may choose what mints.
+mint="$(dirname "$(readlink -f "$0")")/mint-token"
+
+die() { echo "mint-remote: $1" >&2; exit 2; }
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+name() { [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]] || die "not a repository name: $1"; lower "$1"; }
+has() { local x="$1" y; shift; for y in "$@"; do [ "$x" != "$y" ] || return 0; done; return 1; }
+
+[ "$#" -gt 0 ] || die "this key is allowed no repositories; name them in its forced command"
+allowed=()
+for a in "$@"; do allowed+=("$(name "$a")"); done
+
+cmd="${SSH_ORIGINAL_COMMAND:-}"
+[ "${#cmd}" -le 1024 ] || die "command too long"
+[[ "$cmd" != *$'\n'* ]] || die "only mint-token is allowed"
+read -r -a words <<< "$cmd"
+[ "${words[0]:-}" = mint-token ] || die "only mint-token is allowed"
+
+want=()
+for w in ${words[@]+"${words[@]:1}"}; do
+  r=$(name "$w")
+  has "$r" "${allowed[@]}" || die "urzuahq/$r is not allowed for this key"
+  has "$r" ${want[@]+"${want[@]}"} || want+=("$r")
+done
+[ "${#want[@]}" -gt 0 ] || want=("${allowed[@]}")
+
+logger -t urzuahq-agents-mint "minting for ${want[*]} from ${SSH_CLIENT:-local}" 2>/dev/null || true
+# A clean environment keeps whatever the login shell exported away from mint-token.
+exec env -i PATH=/usr/bin:/bin HOME="$HOME" LC_ALL=C "$mint" "${want[@]}"

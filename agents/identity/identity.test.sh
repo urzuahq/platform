@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Planted cases for mint-token, the credential helper and gh-agent. A throwaway
+# Planted cases for mint-token, the credential helper, gh-agent, and minting over ssh. A throwaway
 # RSA key signs the JWT; a stub curl verifies it against the public key and
 # plays GitHub's two endpoints; stub mint and gh record what they were given.
 # shellcheck disable=SC2015  # ok() never fails, so A && ok || bad is if-then-else
@@ -153,6 +153,75 @@ ga() { (cd "$1" && shift && PATH="$tmp/bin:$PATH" STUB_DIR="$tmp" URZUAHQ_AGENTS
 [ "$(cat "$tmp/minted")" = urzua ] && ok "gh-agent: --repo= as a URL, any case" || bad "gh-agent --repo= ($(cat "$tmp/minted"))"
 : > "$tmp/minted"; GH_AGENT_REPOS="garita platform" ga "$tmp/repo" api x >/dev/null
 [ "$(cat "$tmp/minted")" = "garita platform" ] && ok "gh-agent: GH_AGENT_REPOS names the scope" || bad "gh-agent GH_AGENT_REPOS ($(cat "$tmp/minted"))"
+
+# mint-remote takes no override for its mint-token, so it runs from a copy beside a stub.
+rdir="$tmp/remote"; mkdir -p "$rdir"; cp "$here/mint-remote" "$rdir/"
+cat > "$rdir/mint-token" <<'STUB'
+#!/usr/bin/env bash
+d="$(dirname "$0")"
+printf '%s\n' "$*" >> "$d/minted"
+env > "$d/env"
+echo ghs_stub
+STUB
+chmod +x "$rdir/mint-token"
+remote() { SSH_ORIGINAL_COMMAND="$1" SECRET_FROM_BASHRC=leak URZUAHQ_AGENTS_MINT=/bin/false \
+  "$rdir/mint-remote" decision-agent-kit Urzua 2>&1; }
+: > "$rdir/minted"; out=$(remote 'mint-token decision-agent-kit'); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = ghs_stub ] && [ "$(cat "$rdir/minted")" = decision-agent-kit ] \
+  && ok "mint-remote: an allowed repository is minted, by the mint-token beside it" || bad "mint-remote allowed (rc=$rc $out)"
+! grep -q -e SECRET_FROM_BASHRC -e URZUAHQ_AGENTS "$rdir/env" && grep -qx 'PATH=/usr/bin:/bin' "$rdir/env" \
+  && ok "mint-remote: mint-token gets a clean environment" || bad "mint-remote env ($(cat "$rdir/env"))"
+: > "$rdir/minted"; remote 'mint-token' >/dev/null
+[ "$(cat "$rdir/minted")" = "decision-agent-kit urzua" ] && ok "mint-remote: none named is every allowed one" \
+  || bad "mint-remote none named ($(cat "$rdir/minted"))"
+: > "$rdir/minted"; remote $'mint-token\tDECISION-agent-kit  decision-agent-kit' >/dev/null
+[ "$(cat "$rdir/minted")" = decision-agent-kit ] && ok "mint-remote: names match without regard to case, once each" \
+  || bad "mint-remote case and repeats ($(cat "$rdir/minted"))"
+long="mint-token$(printf ' urzua%.0s' $(seq 200))"
+for c in 'mint-token platform' 'mint-token decision-agent-kit platform' 'mint-token decision-agent-kit;id' \
+         'bash -c id' 'mint-token ../garita' $'mint-token decision-agent-kit\nid' $'mint-token d\xc3\xa9cision-agent-kit' \
+         '/usr/bin/mint-token urzua' '' "$long"; do
+  : > "$rdir/minted"; out=$(remote "$c"); rc=$?
+  [ "$rc" -eq 2 ] && [ ! -s "$rdir/minted" ] && ok "mint-remote: refuses $(printf '%q' "${c:0:60}")" \
+    || bad "mint-remote ran $(printf '%q' "${c:0:60}") (rc=$rc $out)"
+done
+: > "$rdir/minted"; out=$(SSH_ORIGINAL_COMMAND='mint-token' "$rdir/mint-remote" 2>&1); rc=$?
+[ "$rc" -eq 2 ] && [ ! -s "$rdir/minted" ] && ok "mint-remote: a key allowed no repositories mints nothing" \
+  || bad "mint-remote no allowlist (rc=$rc $out)"
+
+# The stub ssh plays the far host: it runs mint-remote as sshd would, with the client's command.
+cat > "$tmp/bin/ssh" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" > "$STUB_DIR/ssh-args"
+timeout 2 cat > "$STUB_DIR/ssh-stdin"
+while [ "$#" -gt 0 ]; do
+  case "$1" in -F|-i|-o) shift 2 ;; -T|-n) shift ;; *) break ;; esac
+done
+shift
+[ -z "${STUB_REPLY:-}" ] || { printf '%b' "$STUB_REPLY"; exit 0; }
+SSH_ORIGINAL_COMMAND="$*" exec "$STUB_REMOTE" decision-agent-kit
+STUB
+chmod +x "$tmp/bin/ssh"
+sdir="$tmp/ssh-cfg"; mkdir -p "$sdir"; : > "$sdir/mint_ed25519"; : > "$sdir/known_hosts"
+viassh() { PATH="$tmp/bin:$PATH" STUB_DIR="$tmp" STUB_REMOTE="$rdir/mint-remote" URZUAHQ_AGENTS_DIR="$sdir" \
+  URZUAHQ_AGENTS_MINT_HOST="${HOST_OVERRIDE-beau@keyhost}" "$here/mint-over-ssh" "$@" 2>&1; }
+: > "$rdir/minted"; out=$(printf 'PR BODY\n' | viassh decision-agent-kit); rc=$?
+args=$(cat "$tmp/ssh-args")
+if [ "$rc" -eq 0 ] && [ "$out" = ghs_stub ] && [ "$(cat "$rdir/minted")" = decision-agent-kit ] \
+  && [[ "$args" == "-F none -T -n "* ]] && [[ "$args" == *"BatchMode=yes"* ]] && [[ "$args" == *"IdentitiesOnly=yes"* ]] \
+  && [[ "$args" == *"StrictHostKeyChecking=yes"* ]] && [[ "$args" == *"GlobalKnownHostsFile=/dev/null"* ]] \
+  && [[ "$args" == *" beau@keyhost mint-token decision-agent-kit" ]]; then
+  ok "mint-over-ssh: a token through the far host's mint-remote, with no user ssh config"
+else bad "mint-over-ssh (rc=$rc out=$out args=$args)"; fi
+[ ! -s "$tmp/ssh-stdin" ] && ok "mint-over-ssh: the caller's stdin never reaches the far host" || bad "mint-over-ssh stdin ($(cat "$tmp/ssh-stdin"))"
+: > "$rdir/minted"; out=$(viassh platform); rc=$?
+[ "$rc" -eq 2 ] && [ ! -s "$rdir/minted" ] && ok "mint-over-ssh: the far host's allowlist holds" || bad "mint-over-ssh allowlist (rc=$rc $out)"
+out=$(STUB_REPLY='ghs_a\nprotocol=http\n' viassh); rc=$?
+[ "$rc" -eq 2 ] && [[ "$out" != *ghs_a* ]] && ok "mint-over-ssh: a reply that isn't one token is refused" || bad "mint-over-ssh reply (rc=$rc $out)"
+rm -f "$tmp/ssh-args"; out=$(viassh 'a b'); rc=$?
+[ "$rc" -eq 2 ] && [ ! -e "$tmp/ssh-args" ] && ok "mint-over-ssh: a bad name is refused before ssh" || bad "mint-over-ssh name (rc=$rc $out)"
+rm -f "$tmp/ssh-args"; out=$(HOST_OVERRIDE='-oProxyCommand=x' viassh); rc=$?
+[ "$rc" -eq 2 ] && [ ! -e "$tmp/ssh-args" ] && ok "mint-over-ssh: a host that reads as an option is refused" || bad "mint-over-ssh host (rc=$rc $out)"
 
 if [ "$fail" -eq 0 ]; then echo "identity: all cases passed"; else echo "identity: FAILURES"; fi
 exit "$fail"
