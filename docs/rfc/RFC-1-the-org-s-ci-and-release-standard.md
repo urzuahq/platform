@@ -142,7 +142,7 @@ states the rule and the pin policy (§3).
 tag, checks them against `SHA256SUMS` and checks `SHA256SUMS` against the kit commit in `VERSION`, and
 runs the kit's `conform.py --require-run` against its built binary at that commit. *Evidence:*
 agent-cli-kit README ("In CI, it must also match the release it claims to be") and RFC-1; garita
-`contract` and `conform` jobs. *How:* **shared** reusable workflow `agent-cli-contract.yml`; the tool
+`contract` and `conform` jobs. *How:* **shared** action `agent-cli-contract`; the tool
 supplies its binary build and the fixture setup the runner needs.
 
 **R12. Local checks mirror CI; CI is the guarantee.** `make ci` runs every check that can run without
@@ -257,7 +257,7 @@ Each unit lands with its tests and is adopted by one project before the next sta
 | 2 | `workflow-lint`: R1, R2, R4 and R5 over a caller's workflow files | action | decision-agent-kit (fixes its BUG-222/223 class) | low |
 | 3 | `ci-gate` for callers | action | agent-cli-kit (has no aggregate gate) | low |
 | 4 | `install-knope`, `install-nextest`, `install-cargo-tools` with pin tests | actions | garita | medium |
-| 5 | `agent-cli-contract.yml` | reusable workflow | garita, then urzua (its open contract fix) | medium |
+| 5 | `agent-cli-contract` | action | garita, then urzua (its open contract fix) | medium |
 | 6 | `changeset` | action | garita | medium |
 | 7 | `rust.yml` (lint, build, test matrix, shards) | reusable workflow | garita, then urzua around its own acceptance and gate jobs | medium |
 | 8 | `node.yml` | reusable workflow | decision-agent-kit | low |
@@ -297,3 +297,4 @@ Each unit lands with its tests and is adopted by one project before the next sta
 > | 2026-11-28 | R2's concurrency group takes the commit SHA on a `push`, so every commit pushed to `main` gets its own run; `workflow-lint` and this repository's `ci.yml` follow, and the caller template follows once it pins the tag that carries this linter. **Why:** with one group per ref, a third push to `main` while a run is in progress cancels the pending run of the second, so that commit is never checked on `main`. The maintainer approved the change. Their words, relayed from the URZUAHQ thread: "Yes to all five", answering "Change the CI standard so every commit pushed to main gets its own run". An adopter changes its `ci.yml` group when it bumps to the tag that carries this. | **substantive** |
 > | 2026-11-25 | Build step 2's `workflow-lint` is a composite action, not a reusable workflow, and checks R1 as well. **Why:** an action finds its own script through `github.action_path`, while a reusable workflow would have to pin this repository's SHA from inside the commit that creates it (§3). The rules it checks are unchanged. | **structural** |
 > | 2026-11-28 | Build step 6's `changeset` is a composite action, not a reusable workflow. **Why:** an action finds its own script through `github.action_path`, so the logic has planted tests, and the caller's job keeps the name `changeset` that R1 exempts off pull requests. What a project must do is unchanged. The maintainer chose it. Their answer: "action" (status-page decision 89). | **structural** |
+> | 2026-11-29 | R11's *How* and build step 5 name the `agent-cli-contract` composite action, not a reusable workflow `agent-cli-contract.yml`. **Why:** the unit has been an action since `v0.4.0` (pull request #7, merged with the maintainer's approval), for the reason the 2026-11-25 `workflow-lint` row gives; the record now says what was built. What a project must do is unchanged. | **structural** |
