@@ -1,6 +1,30 @@
 # platform
-Shared CI, release and platform standards for urzuahq
 
-The standard is [RFC-1](docs/rfc/RFC-1-the-org-s-ci-and-release-standard.md). Reusable workflows will live
-in `.github/workflows/` and composite actions and scripts in `ci/`, built in the order RFC-1 sets.
-Call them at a full commit SHA.
+Shared CI, release and platform standards for urzuahq.
+
+The standard is [RFC-1](docs/rfc/RFC-1-the-org-s-ci-and-release-standard.md): what every project
+must do, what is shared from here, and how a project adopts it.
+
+## Shared units
+
+| Unit | Kind | What it does |
+|---|---|---|
+| `ci/actions/ci-gate` | action | The one required check, `ci`: red unless every job it needs succeeded (R1) |
+| `ci/actions/workflow-lint` | action | Holds a repository's workflows to R1, R2, R4 and R5 |
+| `ci/actions/changeset` | action | A pull request touching a release path adds a changeset or carries `no-changeset` (R6) |
+| `ci/actions/agent-cli-contract` | action | Checks a tool against the agent CLI contract and its conformance runner (R11) |
+| `ci/actions/install-knope`, `install-nextest`, `install-cargo-tools` | actions | Pinned, checksummed tool installers |
+| `ci/templates/default` | template | A caller `ci.yml` that uses the units above |
+
+Call a unit at the full commit SHA of a tag, with the tag in a comment:
+
+```yaml
+- uses: urzuahq/platform/ci/actions/ci-gate@<40-hex-sha> # v0.6.0
+```
+
+Never a branch or a bare tag. Tags never move.
+
+## Working here
+
+`make ci` runs shellcheck and every planted-violation test. Risk classes are in
+`.garita/config.yaml`.
