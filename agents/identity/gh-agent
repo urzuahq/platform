@@ -1,18 +1,36 @@
 #!/usr/bin/env bash
-# Runs gh as the urzuahq-agents App, with a token minted for the repository of
-# the current checkout when its origin is under urzuahq, else for every
+# Runs gh as the urzuahq-agents App. The token is scoped to, in order: the
+# names in $GH_AGENT_REPOS (space-separated), the urzuahq repository a -R or
+# --repo argument names, the current checkout's urzuahq origin, or else every
 # repository the App is installed on.
 # usage: gh-agent <gh args...>
 set -euo pipefail
 
 mint="${URZUAHQ_AGENTS_MINT:-$(dirname "$(readlink -f "$0")")/mint-token}"
 
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+name_of() { # an urzuahq repository from a URL or owner/name, else nothing
+  local s
+  s=$(lower "${1%/}")
+  s="${s%.git}"
+  [[ "$s" =~ (^|github\.com[:/])urzuahq/([a-z0-9._-]+)$ ]] && printf '%s' "${BASH_REMATCH[2]}"
+}
+
 repos=()
-origin=$(git remote get-url origin 2>/dev/null || true)
-if [[ "$origin" =~ github\.com[:/]urzuahq/([A-Za-z0-9._-]+)$ ]]; then
-  repos=("${BASH_REMATCH[1]%.git}")
+if [ -n "${GH_AGENT_REPOS:-}" ]; then
+  read -r -a repos <<< "$GH_AGENT_REPOS"
+else
+  prev=""
+  for a in "$@"; do
+    case "$prev" in -R | --repo) r=$(name_of "$a") && repos=("$r") ;; esac
+    case "$a" in --repo=*) r=$(name_of "${a#--repo=}") && repos=("$r") ;; esac
+    prev="$a"
+  done
+  if [ "${#repos[@]}" -eq 0 ]; then
+    r=$(name_of "$(git remote get-url origin 2>/dev/null || true)") && repos=("$r")
+  fi
 fi
 
-GH_TOKEN=$("$mint" "${repos[@]}") || { echo "gh-agent: could not mint a token" >&2; exit 2; }
+GH_TOKEN=$("$mint" ${repos[@]+"${repos[@]}"}) || { echo "gh-agent: could not mint a token" >&2; exit 2; }
 export GH_TOKEN
 exec gh "$@"

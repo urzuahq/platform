@@ -18,6 +18,7 @@ mkdir -p "$cfg" "$tmp/bin"
 openssl genrsa -out "$cfg/app.pem" 2048 2>/dev/null
 openssl rsa -in "$cfg/app.pem" -pubout -out "$tmp/pub.pem" 2>/dev/null
 chmod 600 "$cfg/app.pem"
+chmod 700 "$cfg"
 printf 'APP_ID=12345\n' > "$cfg/config"
 
 cat > "$tmp/bin/curl" <<'STUB'
@@ -78,7 +79,11 @@ printf 'APP_ID=abc\n' > "$cfg/config"; out=$(mint 2>&1); rc=$?
 [ "$rc" -eq 2 ] && ok "a non-numeric APP_ID is refused" || bad "APP_ID (rc=$rc $out)"
 printf 'APP_ID=12345\nTOKEN=x\n' > "$cfg/config"; out=$(mint 2>&1); rc=$?
 [ "$rc" -eq 2 ] && ok "an unknown config key is refused" || bad "unknown key (rc=$rc $out)"
+printf 'APP_ID=12345\r\nINSTALLATION_ID=777' > "$cfg/config"; out=$(mint 2>&1); rc=$?
+[ "$rc" -eq 0 ] && [ "$out" = ghs_test ] && ok "CRLF lines and no final newline are read" || bad "CRLF config (rc=$rc $out)"
 printf 'APP_ID=12345\n' > "$cfg/config"
+chmod 755 "$cfg"; out=$(mint 2>&1); rc=$?; chmod 700 "$cfg"
+[ "$rc" -eq 2 ] && [[ "$out" == *"mode 700"* ]] && ok "a key directory others can enter is refused" || bad "key dir (rc=$rc $out)"
 
 cat > "$tmp/bin/stub-mint" <<'STUB'
 #!/usr/bin/env bash
@@ -107,6 +112,19 @@ for c in 'protocol=https\nhost=github.com\npath=someone/else\n\n' \
   else bad "helper answered $(printf '%b' "$c" | tr '\n' ' ')"; fi
 done
 
+cat > "$tmp/bin/fail-mint" <<'STUB'
+#!/usr/bin/env bash
+exit 3
+STUB
+chmod +x "$tmp/bin/fail-mint"
+out=$(printf 'protocol=https\nhost=github.com\npath=urzuahq/garita\n\n' | URZUAHQ_AGENTS_MINT="$tmp/bin/fail-mint" \
+  "$here/git-credential-urzuahq-agents" get 2>/dev/null)
+[ "$out" = quit=1 ] && ok "helper: a failed mint tells git to stop, not prompt" || bad "helper failed mint (out=$out)"
+
+: > "$tmp/minted"
+out=$(helper get 'protocol=https\nhost=GitHub.com\npath=URZUAHQ/Garita/\n\n')
+[ "$(cat "$tmp/minted")" = garita ] && ok "helper: host and org match without regard to case" || bad "helper case (out=$out)"
+
 out=$(helper store 'protocol=https\nhost=github.com\npath=urzuahq/garita\n\n')
 [ -z "$out" ] && ok "helper: store and erase are no-ops" || bad "helper store"
 
@@ -127,6 +145,14 @@ out=$(cd "$tmp" && PATH="$tmp/bin:$PATH" STUB_DIR="$tmp" URZUAHQ_AGENTS_MINT="$t
 if [ "$out" = 'ghs_stub|api user' ] && [ "$(cat "$tmp/minted")" = "" ]; then
   ok "gh-agent: outside an urzuahq checkout, the whole installation"
 else bad "gh-agent outside (out=$out minted=$(cat "$tmp/minted"))"; fi
+
+ga() { (cd "$1" && shift && PATH="$tmp/bin:$PATH" STUB_DIR="$tmp" URZUAHQ_AGENTS_MINT="$tmp/bin/stub-mint" "$here/gh-agent" "$@"); }
+: > "$tmp/minted"; ga "$tmp/repo" pr create -R urzuahq/garita >/dev/null
+[ "$(cat "$tmp/minted")" = garita ] && ok "gh-agent: -R wins over the checkout" || bad "gh-agent -R ($(cat "$tmp/minted"))"
+: > "$tmp/minted"; ga "$tmp/repo" pr view --repo=https://github.com/URZUAHQ/urzua.git >/dev/null
+[ "$(cat "$tmp/minted")" = urzua ] && ok "gh-agent: --repo= as a URL, any case" || bad "gh-agent --repo= ($(cat "$tmp/minted"))"
+: > "$tmp/minted"; GH_AGENT_REPOS="garita platform" ga "$tmp/repo" api x >/dev/null
+[ "$(cat "$tmp/minted")" = "garita platform" ] && ok "gh-agent: GH_AGENT_REPOS names the scope" || bad "gh-agent GH_AGENT_REPOS ($(cat "$tmp/minted"))"
 
 if [ "$fail" -eq 0 ]; then echo "identity: all cases passed"; else echo "identity: FAILURES"; fi
 exit "$fail"

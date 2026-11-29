@@ -51,32 +51,36 @@ The maintainer creates the App and its private key; nothing here creates either.
    `~/.config/urzuahq-agents/gitconfig`, rather than a change to `~/.gitconfig`:
 
    ```
-   [include]
-   	path = ~/.gitconfig
    [credential "https://github.com"]
    	useHttpPath = true
-   	helper =
    	helper = /path/to/git-credential-urzuahq-agents
+   [url "https://github.com/"]
+   	insteadOf = git@github.com:
+   	insteadOf = ssh://git@github.com/
+   [core]
+   	sshCommand = false
    [user]
    	name = urzuahq-agents[bot]
    	email = <id>+urzuahq-agents[bot]@users.noreply.github.com
    ```
 
-   The agents' environment sets `GIT_CONFIG_GLOBAL=~/.config/urzuahq-agents/gitconfig`; the
-   maintainer's shell does not. The empty `helper =` clears the included helpers for github.com,
-   so an agent's push never falls back to the maintainer's token. `<id>` is the bot account's id,
-   from `gh api /users/urzuahq-agents%5Bbot%5D --jq .id`.
+   The agents' environment sets `GIT_CONFIG_GLOBAL=~/.config/urzuahq-agents/gitconfig` and
+   `GIT_TERMINAL_PROMPT=0`; the maintainer's shell sets neither. The file does not include
+   `~/.gitconfig`, so none of the maintainer's helpers or URL rewrites apply. SSH remotes are
+   rewritten to HTTPS and SSH itself is disabled, so an agent's push never uses the
+   maintainer's token or SSH key. A failed mint fails the push instead of prompting. `<id>` is
+   the bot account's id, from `gh api /users/urzuahq-agents%5Bbot%5D --jq .id`.
 
    Each commit carries a `Requested-by:` trailer naming the person who directed the agent
    (garita RFC-5 §3).
 4. Agents run `gh-agent` where they would run `gh`, and their environment has no `GH_TOKEN` of
    the maintainer's.
 
-## Open question: T3 Code's pull-request tools
+## Open question: the agent host's pull-request tools
 
-T3 Code's own pull-request tools (create, read, review, merge) act with whatever GitHub
-credential T3 Code holds, not the agent's git helper or `gh-agent`. Until they use an App token,
+The agent host's own pull-request tools (create, read, review, merge) act with whatever GitHub
+credential the host holds, not the agent's git helper or `gh-agent`. Until they use an App token,
 a pull request they open is still authored by the maintainer's account, and the maintainer
-still cannot approve it. Someone must find out whether T3 Code can take a token per project or
+still cannot approve it. Someone must find out whether the host can take a token per project or
 use a credential helper. If it can, it should mint through `mint-token`. If it cannot, agents
-open pull requests with `gh-agent pr create` and keep the T3 tools for linking and watching.
+open pull requests with `gh-agent pr create` and keep the host's tools for linking and watching.

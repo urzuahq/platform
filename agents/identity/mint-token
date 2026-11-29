@@ -16,7 +16,8 @@ api="${URZUAHQ_AGENTS_API:-https://api.github.com}"
 [ -f "$config" ] || die "no config at $config"
 
 APP_ID="" KEY_FILE="" INSTALLATION_ID=""
-while IFS='=' read -r k v; do
+while IFS='=' read -r k v || [ -n "$k" ]; do
+  v="${v%$'\r'}"
   case "$k" in
     APP_ID) APP_ID="$v" ;;
     KEY_FILE) KEY_FILE="$v" ;;
@@ -31,8 +32,14 @@ KEY_FILE="${KEY_FILE:-$(dirname "$config")/app.pem}"
 [ -z "$INSTALLATION_ID" ] || [[ "$INSTALLATION_ID" =~ ^[0-9]+$ ]] \
   || die "INSTALLATION_ID in $config must be a number"
 [ -f "$KEY_FILE" ] || die "no private key at $KEY_FILE"
-mode=$(stat -c %a "$KEY_FILE" 2>/dev/null || stat -f %Lp "$KEY_FILE")
+perm() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+owner() { stat -c %u "$1" 2>/dev/null || stat -f %u "$1"; }
+[ "$(owner "$KEY_FILE")" = "$(id -u)" ] || die "$KEY_FILE is not owned by $(id -un)"
+mode=$(perm "$KEY_FILE")
 [ "$mode" = 600 ] || [ "$mode" = 400 ] || die "$KEY_FILE is mode $mode; it must be 600 or 400"
+keydir=$(dirname "$KEY_FILE")
+[ "$(owner "$keydir")" = "$(id -u)" ] && [ "$(perm "$keydir")" = 700 ] \
+  || die "$keydir must be owned by $(id -un) and mode 700, so no one else can replace the key"
 
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 
