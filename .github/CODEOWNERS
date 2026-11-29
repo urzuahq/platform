@@ -1,0 +1,16 @@
+# The guarded class of .garita/config.yaml: the maintainer reviews any change
+# to these paths. The last matching line wins, so the core and routine paths
+# carve their owner out of the default, and the guarded patterns come last.
+*                    @beauwilliams
+
+/README.md
+/Makefile
+/ci/actions/
+/ci/scripts/
+/ci/templates/
+
+/.github/            @beauwilliams
+/.garita/            @beauwilliams
+/docs/rfc/           @beauwilliams
+/ci/**/*release*     @beauwilliams
+/ci/**/*secret*      @beauwilliams
