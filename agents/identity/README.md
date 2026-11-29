@@ -30,6 +30,10 @@ Apps of RFC-1 R7 are separate and never on the devbox.
   `https://github.com/urzuahq/<repo>`, with a token for that one repository; git asks the next
   helper for anything else.
 - `gh-agent <args>` runs `gh` with a token for the current checkout's urzuahq repository.
+- `mint-remote <repo...>` is an ssh forced command on the devbox. It lets another host's key
+  mint tokens for the named repositories and nothing else.
+- `mint-over-ssh [repo...]` runs on that other host in place of `mint-token`, and asks
+  `mint-remote` over ssh.
 - `identity.test.sh` holds the planted cases: a throwaway key, and a stub GitHub that checks the
   signature.
 
@@ -75,6 +79,30 @@ The maintainer creates the App and its private key; nothing here creates either.
    (garita RFC-5 §3).
 4. Agents run `gh-agent` where they would run `gh`, and their environment has no `GH_TOKEN` of
    the maintainer's.
+
+## Setup on a host without the key
+
+The App's private key stays on the devbox. Another host gets tokens by ssh to the devbox, with a
+key of its own that can run only `mint-remote` for the repositories its line names:
+
+```
+restrict,command="/home/<user>/.config/urzuahq-agents/bin/mint-remote decision-agent-kit" ssh-ed25519 AAAA... <host>-mint
+```
+
+`restrict` turns off the terminal, forwarding and the agent. A stolen key gets 1-hour tokens for
+those repositories and nothing more, and removing the line revokes it. The devbox logs each mint
+to the journal under `urzuahq-agents-mint`.
+
+On the other host:
+
+1. Make `~/.config/urzuahq-agents/` (mode 0700) holding the key `mint_ed25519` and a
+   `known_hosts` with the devbox's host key. `mint-over-ssh` reads no other ssh config, so the
+   user's agent and keys are never offered.
+2. Write the agents' git config as in step 3 above, with the helper's path on this host.
+3. The agents' environment also sets `URZUAHQ_AGENTS_MINT=<path>/mint-over-ssh` and
+   `URZUAHQ_AGENTS_MINT_HOST=<user>@<devbox>`, so the helper and `gh-agent` mint through it.
+
+When the devbox is down, agents on the other host cannot push.
 
 ## Open question: the agent host's pull-request tools
 

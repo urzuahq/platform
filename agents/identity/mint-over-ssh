@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Mints through mint-remote on the host that holds the App key, for a host that
+# must not hold it. Point URZUAHQ_AGENTS_MINT here, and the credential helper
+# and gh-agent use it in place of mint-token.
+#
+# usage:  mint-over-ssh [repo...]
+# config: $URZUAHQ_AGENTS_MINT_HOST (user@host, required); the key
+#         $URZUAHQ_AGENTS_DIR/mint_ed25519 and that host's key in
+#         $URZUAHQ_AGENTS_DIR/known_hosts (default dir ~/.config/urzuahq-agents).
+# exit:   0 token printed; 2 bad config; the remote's exit, or 255 when ssh fails.
+set -euo pipefail
+
+die() { echo "mint-over-ssh: $1" >&2; exit 2; }
+
+dir="${URZUAHQ_AGENTS_DIR:-$HOME/.config/urzuahq-agents}"
+host="${URZUAHQ_AGENTS_MINT_HOST:-}"
+[[ "$host" =~ ^[A-Za-z0-9_][A-Za-z0-9._@-]*$ ]] || die "URZUAHQ_AGENTS_MINT_HOST must be user@host"
+[ -f "$dir/mint_ed25519" ] || die "no key at $dir/mint_ed25519"
+[ -f "$dir/known_hosts" ] || die "no known_hosts at $dir/known_hosts"
+for r in "$@"; do
+  [[ "$r" =~ ^[A-Za-z0-9._-]+$ ]] || die "not a repository name: $r"
+done
+
+# -F none keeps the user's ssh config (agents, multiplexing, forwarding) out of it.
+exec ssh -F none -T -i "$dir/mint_ed25519" \
+  -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes \
+  -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+  -o ConnectTimeout=10 -o ForwardAgent=no -o ClearAllForwardings=yes \
+  "$host" mint-token "$@"
