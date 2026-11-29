@@ -8,6 +8,7 @@
 #         KEY=value file with APP_ID, and optionally KEY_FILE and INSTALLATION_ID.
 # exit:   0 token printed; 2 bad config or key; 3 GitHub refused.
 set -euo pipefail
+export LC_ALL=C
 
 die() { echo "mint-token: $1" >&2; exit "${2:-2}"; }
 

@@ -7,8 +7,10 @@
 # config: $URZUAHQ_AGENTS_MINT_HOST (user@host, required); the key
 #         $URZUAHQ_AGENTS_DIR/mint_ed25519 and that host's key in
 #         $URZUAHQ_AGENTS_DIR/known_hosts (default dir ~/.config/urzuahq-agents).
-# exit:   0 token printed; 2 bad config; the remote's exit, or 255 when ssh fails.
+# exit:   0 token printed; 2 bad config or a reply that isn't one token; the
+#         remote's exit, or 255 when ssh fails.
 set -euo pipefail
+export LC_ALL=C
 
 die() { echo "mint-over-ssh: $1" >&2; exit 2; }
 
@@ -21,9 +23,14 @@ for r in "$@"; do
   [[ "$r" =~ ^[A-Za-z0-9._-]+$ ]] || die "not a repository name: $r"
 done
 
-# -F none keeps the user's ssh config (agents, multiplexing, forwarding) out of it.
-exec ssh -F none -T -i "$dir/mint_ed25519" \
+# -F none keeps the user's ssh config (agents, multiplexing, forwarding) out of it, and
+# stdin stays with the caller (gh-agent --body-file -), not the far host.
+out=$(ssh -F none -T -n -i "$dir/mint_ed25519" \
   -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes \
   -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
-  -o ConnectTimeout=10 -o ForwardAgent=no -o ClearAllForwardings=yes \
-  "$host" mint-token "$@"
+  -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=10 \
+  -o ForwardAgent=no -o ClearAllForwardings=yes \
+  "$host" mint-token "$@" </dev/null)
+# The credential helper copies this into git's key=value reply, so it must be one token.
+[[ "$out" =~ ^ghs_[A-Za-z0-9_]+$ ]] || die "the far host did not reply with one token"
+printf '%s\n' "$out"
