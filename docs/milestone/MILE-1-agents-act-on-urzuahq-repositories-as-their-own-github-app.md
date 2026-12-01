@@ -18,7 +18,7 @@ by someone other than the author.
 ## Done means
 
 - The App is installed on urzua, garita, platform, agent-cli-kit and decision-agent-kit only.
-  Evidence: the installation's repository list.
+  Evidence: `gh-agent api /installation/repositories --jq '.repositories[].name'`.
 - `agents/identity` mints tokens, and its git credential helper and `gh-agent` act as the App.
   Evidence: platform PR 13 and `identity.test.sh`.
 - A pull request opened through it is authored by `app/urzuahq-agents`, and the maintainer's

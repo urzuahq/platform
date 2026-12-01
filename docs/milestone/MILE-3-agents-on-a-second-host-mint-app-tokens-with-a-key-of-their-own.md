@@ -18,5 +18,7 @@ devbox's.
 
 - devbox2 holds its own App key and mints locally with `mint-token`. Evidence: `mint-token
   decision-agent-kit` there prints a token.
-- The ssh route is gone: no mint key in the devbox's `authorized_keys`, and `mint-remote` and
-  `mint-over-ssh` removed from the repository. Evidence: platform PR 20.
+- The ssh route is gone from the repository: `mint-remote` and `mint-over-ssh` are removed.
+  Evidence: platform PR 20.
+- The ssh route is gone from the hosts. Evidence: `grep -c devbox2-mint ~/.ssh/authorized_keys`
+  on the devbox prints 0, and devbox2 has no `mint_ed25519`.
