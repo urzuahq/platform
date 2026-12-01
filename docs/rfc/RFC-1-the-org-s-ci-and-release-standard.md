@@ -137,9 +137,9 @@ change to such a path. In `pull_request` mode it lets an organization admin merg
 has not met the ruleset's rules, including `ci`; it does not let anyone push to the branch directly. No
 rule on the `release` branch. A tag ruleset on `v*` may block update and deletion but never creation,
 which `publish-release` needs to push its tag. *Evidence:* urzua ADR-95 §4; status-page decisions 547
-and 559; the live rulesets on urzua (`release`), garita, agent-cli-kit, decision-agent-kit and this
-repository (`main`) match this, and only decision-agent-kit's and urzua's carry the bypass. *How:*
-**stated**; a repository setting the maintainer applies (§5).
+and 559; the live default-branch rulesets on urzua (named `release`) and on garita, agent-cli-kit,
+decision-agent-kit and this repository (each named `main`) match this, and only decision-agent-kit's
+and urzua's carry the bypass. *How:* **stated**; a repository setting the maintainer applies (§5).
 
 **R10. The records gate.** A repository with records runs `urzua-gate` from urzua, pinned by SHA,
 with `fetch-depth: 0`. *Evidence:* urzua ADR-71, MILE-180; used by all four repositories. *How:*
