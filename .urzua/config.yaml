@@ -23,6 +23,28 @@ record_types:
         - {name: Summary}
         - {name: Motivation}
         - {name: Proposal}
+  milestone:
+    dir: docs/milestone
+    required_fields: [Stable-Id, Status, Date, Author]
+    header_shape: yaml-frontmatter
+    prefix: MILE
+    statuses:
+      values: [Planned, InProgress, Done, WontDo, Paused]
+      initial: [Planned]
+      success: [Done]
+      failure: [WontDo]
+      progress: [InProgress]
+      transitions:
+        Planned: [InProgress, Done, WontDo, Paused]
+        InProgress: [Planned, Done, WontDo, Paused]
+        Done: [InProgress]
+        Paused: [Planned, InProgress, WontDo]
+    sections:
+      from: headings
+      depth: 2
+      required:
+        - {name: Outcome}
+        - {name: Done means}
 rules:
   header.required-fields: error
   status.undeclared-value: error
