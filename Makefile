@@ -15,6 +15,6 @@ scripts-test:
 	agents/identity/identity.test.sh
 
 shellcheck:
-	shellcheck ci/scripts/*.sh agents/identity/mint-token agents/identity/git-credential-urzuahq-agents agents/identity/gh-agent agents/identity/mint-remote agents/identity/mint-over-ssh agents/identity/identity.test.sh
+	shellcheck ci/scripts/*.sh agents/identity/mint-token agents/identity/git-credential-urzuahq-agents agents/identity/gh-agent agents/identity/identity.test.sh
 
 ci: shellcheck scripts-test
