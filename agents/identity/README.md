@@ -90,6 +90,36 @@ from that host's address:
 restrict,from="<ip>",command="/home/<user>/.config/urzuahq-agents/bin/mint-remote decision-agent-kit" ssh-ed25519 AAAA... <host>-mint
 ```
 
+The line goes in `~/.ssh/authorized_keys_urzuahq_mint`, which only a port of its own reads. When
+the devbox's tailnet answers port 22 itself, connections there never reach OpenSSH, so OpenSSH
+also listens on a second port bound to the tailnet address. A drop-in in `/etc/ssh/sshd_config.d/`
+keeps port 22 as it was:
+
+```
+ListenAddress 0.0.0.0:22
+ListenAddress [::]:22
+ListenAddress <devbox tailnet ip>:2222
+
+Match LocalPort 2222
+	AllowUsers <user>@<other host's ip>
+	AuthenticationMethods publickey
+	PasswordAuthentication no
+	KbdInteractiveAuthentication no
+	AuthorizedKeysFile .ssh/authorized_keys_urzuahq_mint
+	AuthorizedKeysCommand none
+	AllowTcpForwarding no
+	AllowAgentForwarding no
+	AllowStreamLocalForwarding no
+	X11Forwarding no
+	PermitTTY no
+	PermitTunnel no
+	PermitUserRC no
+Match all
+```
+
+`Match all` ends the block, because the drop-in is included before the rest of `sshd_config`. The
+tailnet's policy must let the other host reach that port.
+
 `restrict` turns off the terminal, forwarding and the agent. `mint-remote` runs `mint-token`
 from its own directory with a clean environment, so nothing the login shell exports reaches it.
 Copy both files into `bin/` from a merged commit; never link them into a checkout, whose branch
@@ -106,7 +136,9 @@ On the other host:
    known_hosts, so the user's agent and keys are never offered.
 2. Write the agents' git config as in step 3 above, with the helper's path on this host.
 3. The agents' environment also sets `URZUAHQ_AGENTS_MINT=<path>/mint-over-ssh` and
-   `URZUAHQ_AGENTS_MINT_HOST=<user>@<devbox>`, so the helper and `gh-agent` mint through it.
+   `URZUAHQ_AGENTS_MINT_HOST=<user>@<devbox>` and `URZUAHQ_AGENTS_MINT_PORT=2222`, so the helper
+   and `gh-agent` mint through it. Its `known_hosts` entry names the port:
+   `[<devbox>]:2222 ssh-ed25519 ...`.
    `gh-agent` with no repository then gets the key's repositories, not the whole installation.
 
 When the devbox is down, agents on the other host cannot push.

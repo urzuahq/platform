@@ -195,7 +195,7 @@ cat > "$tmp/bin/ssh" <<'STUB'
 printf '%s\n' "$*" > "$STUB_DIR/ssh-args"
 timeout 2 cat > "$STUB_DIR/ssh-stdin"
 while [ "$#" -gt 0 ]; do
-  case "$1" in -F|-i|-o) shift 2 ;; -T|-n) shift ;; *) break ;; esac
+  case "$1" in -F|-i|-o|-p) shift 2 ;; -T|-n) shift ;; *) break ;; esac
 done
 shift
 [ -z "${STUB_REPLY:-}" ] || { printf '%b' "$STUB_REPLY"; exit 0; }
@@ -208,7 +208,7 @@ viassh() { PATH="$tmp/bin:$PATH" STUB_DIR="$tmp" STUB_REMOTE="$rdir/mint-remote"
 : > "$rdir/minted"; out=$(printf 'PR BODY\n' | viassh decision-agent-kit); rc=$?
 args=$(cat "$tmp/ssh-args")
 if [ "$rc" -eq 0 ] && [ "$out" = ghs_stub ] && [ "$(cat "$rdir/minted")" = decision-agent-kit ] \
-  && [[ "$args" == "-F none -T -n "* ]] && [[ "$args" == *"BatchMode=yes"* ]] && [[ "$args" == *"IdentitiesOnly=yes"* ]] \
+  && [[ "$args" == "-F none -T -n -p 22 "* ]] && [[ "$args" == *"BatchMode=yes"* ]] && [[ "$args" == *"IdentitiesOnly=yes"* ]] \
   && [[ "$args" == *"StrictHostKeyChecking=yes"* ]] && [[ "$args" == *"GlobalKnownHostsFile=/dev/null"* ]] \
   && [[ "$args" == *" beau@keyhost mint-token decision-agent-kit" ]]; then
   ok "mint-over-ssh: a token through the far host's mint-remote, with no user ssh config"
@@ -218,6 +218,13 @@ else bad "mint-over-ssh (rc=$rc out=$out args=$args)"; fi
 [ "$rc" -eq 2 ] && [ ! -s "$rdir/minted" ] && ok "mint-over-ssh: the far host's allowlist holds" || bad "mint-over-ssh allowlist (rc=$rc $out)"
 out=$(STUB_REPLY='ghs_a\nprotocol=http\n' viassh); rc=$?
 [ "$rc" -eq 2 ] && [[ "$out" != *ghs_a* ]] && ok "mint-over-ssh: a reply that isn't one token is refused" || bad "mint-over-ssh reply (rc=$rc $out)"
+out=$(URZUAHQ_AGENTS_MINT_PORT=2222 viassh decision-agent-kit); rc=$?
+[ "$rc" -eq 0 ] && [[ "$(cat "$tmp/ssh-args")" == "-F none -T -n -p 2222 "* ]] && ok "mint-over-ssh: URZUAHQ_AGENTS_MINT_PORT picks the port" \
+  || bad "mint-over-ssh port (rc=$rc $(cat "$tmp/ssh-args"))"
+for p in 0 65536 22x -1 ' 22' '2222 -oProxyCommand=x'; do
+  rm -f "$tmp/ssh-args"; out=$(URZUAHQ_AGENTS_MINT_PORT="$p" viassh); rc=$?
+  [ "$rc" -eq 2 ] && [ ! -e "$tmp/ssh-args" ] && ok "mint-over-ssh: refuses port $(printf '%q' "$p")" || bad "mint-over-ssh port $p (rc=$rc $out)"
+done
 rm -f "$tmp/ssh-args"; out=$(viassh 'a b'); rc=$?
 [ "$rc" -eq 2 ] && [ ! -e "$tmp/ssh-args" ] && ok "mint-over-ssh: a bad name is refused before ssh" || bad "mint-over-ssh name (rc=$rc $out)"
 rm -f "$tmp/ssh-args"; out=$(HOST_OVERRIDE='-oProxyCommand=x' viassh); rc=$?

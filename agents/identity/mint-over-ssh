@@ -4,7 +4,8 @@
 # and gh-agent use it in place of mint-token.
 #
 # usage:  mint-over-ssh [repo...]
-# config: $URZUAHQ_AGENTS_MINT_HOST (user@host, required); the key
+# config: $URZUAHQ_AGENTS_MINT_HOST (user@host, required);
+#         $URZUAHQ_AGENTS_MINT_PORT (default 22); the key
 #         $URZUAHQ_AGENTS_DIR/mint_ed25519 and that host's key in
 #         $URZUAHQ_AGENTS_DIR/known_hosts (default dir ~/.config/urzuahq-agents).
 # exit:   0 token printed; 2 bad config or a reply that isn't one token; the
@@ -17,6 +18,8 @@ die() { echo "mint-over-ssh: $1" >&2; exit 2; }
 dir="${URZUAHQ_AGENTS_DIR:-$HOME/.config/urzuahq-agents}"
 host="${URZUAHQ_AGENTS_MINT_HOST:-}"
 [[ "$host" =~ ^[A-Za-z0-9_][A-Za-z0-9._@-]*$ ]] || die "URZUAHQ_AGENTS_MINT_HOST must be user@host"
+port="${URZUAHQ_AGENTS_MINT_PORT:-22}"
+[[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] && [ "$port" -le 65535 ] || die "URZUAHQ_AGENTS_MINT_PORT must be a port number"
 [ -f "$dir/mint_ed25519" ] || die "no key at $dir/mint_ed25519"
 [ -f "$dir/known_hosts" ] || die "no known_hosts at $dir/known_hosts"
 for r in "$@"; do
@@ -25,7 +28,7 @@ done
 
 # -F none keeps the user's ssh config (agents, multiplexing, forwarding) out of it, and
 # stdin stays with the caller (gh-agent --body-file -), not the far host.
-out=$(ssh -F none -T -n -i "$dir/mint_ed25519" \
+out=$(ssh -F none -T -n -p "$port" -i "$dir/mint_ed25519" \
   -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes \
   -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
   -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=10 \
