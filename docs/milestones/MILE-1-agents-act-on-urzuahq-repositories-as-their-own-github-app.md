@@ -6,8 +6,8 @@ Author: beauwilliams
 ---
 # 1 — Agents act on urzuahq repositories as their own GitHub App
 
-The maintainer's decisions 140 ("yes, plan it") and 174 ("yes, App, five repos"), and 256 (merge
-the token scripts).
+The maintainer's decisions 140, 174 and 256: plan the agents' own identity, make it a GitHub App on
+the five code repositories, and merge its token scripts.
 
 ## Outcome
 
@@ -20,6 +20,6 @@ by someone other than the author.
 - The App is installed on urzua, garita, platform, agent-cli-kit and decision-agent-kit only.
   Evidence: `gh-agent api /installation/repositories --jq '.repositories[].name'`.
 - `agents/identity` mints tokens, and its git credential helper and `gh-agent` act as the App.
-  Evidence: platform PR 13 and `identity.test.sh`.
+  Evidence: `agents/identity/identity.test.sh` passes.
 - A pull request opened through it is authored by `app/urzuahq-agents`, and the maintainer's
   approval is recorded on it. Evidence: platform PR 14.
