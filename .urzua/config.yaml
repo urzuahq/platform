@@ -28,6 +28,7 @@ record_types:
     required_fields: [Stable-Id, Status, Date, Author]
     header_shape: yaml-frontmatter
     prefix: MILE
+    known_fields: [Realized-by]
     statuses:
       values: [Planned, InProgress, Done, WontDo, Paused]
       initial: [Planned]
@@ -39,13 +40,26 @@ record_types:
         InProgress: [Planned, Done, WontDo, Paused]
         Done: [InProgress]
         Paused: [Planned, InProgress, WontDo]
+      delivery:
+        delivered_tiers: [Implemented, Verified]
+        unevidenced_tiers: [Not started]
+        not_done: [Planned, InProgress]
+        set_status: Done
     sections:
       from: headings
       depth: 2
       required:
         - {name: Outcome}
         - {name: Done means}
+embodiment:
+  drift: Drift detected
+  tiers:
+    - {state: Verified, evidence: test, claims_built: true}
+    - {state: Implemented, evidence: code, claims_built: true}
+    - {state: Specified, evidence: spec}
+  none: Not started
 rules:
+  status.delivery-agreement: error
   header.required-fields: error
   status.undeclared-value: error
   status.transition-allowed: error
