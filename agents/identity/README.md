@@ -5,7 +5,7 @@ maintainer. The pull request's author and pusher is then the App's bot account. 
 approval is a review by someone other than the author, which GitHub and garita (RFC-5 §2) can
 count, and a bot's own review never fills a seat.
 
-The App is installed on `urzua`, `garita`, `platform`, `agent-cli-kit` and `decision-agent-kit`.
+The App is installed on every urzuahq repository.
 
 | Permission | Level | For |
 |---|---|---|
