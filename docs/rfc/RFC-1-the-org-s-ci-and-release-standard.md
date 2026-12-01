@@ -128,15 +128,17 @@ amendment (attestation is blocking); garita RFC-4 §2 and §5, and garita's `pub
 
 **R9. Branch protection.** A ruleset on the default branch: pull request required (0 approvals for a
 sole maintainer), code-owner review required, stale approvals dismissed on push, last-push approval not
-required, `ci` required (GitHub Actions source), force pushes and deletion blocked. No bypass actor,
-except that a repository may give the organization-admin role a bypass in `pull_request` mode only.
-Code-owner review means a change to a guarded or protected path that `CODEOWNERS` assigns to the
-maintainer needs their approval. GitHub does not let an author approve their own pull request, so the
-bypass is how the maintainer merges their own change to such a path. No rule on the `release` branch. A
-tag ruleset on `v*` may block update and deletion but never creation, which `publish-release` needs to
-push its tag. *Evidence:* urzua ADR-95 §4; status-page decisions 547 and 559; the live rulesets on
-urzua (`release`), garita, agent-cli-kit, decision-agent-kit and this repository (`main`) match this.
-*How:* **stated**; a repository setting the maintainer applies (§5).
+required, `ci` required (GitHub Actions source), force pushes and deletion blocked. The default-branch
+ruleset has no bypass actor, except that a repository may give the organization-admin role a bypass in
+`pull_request` mode only. Code-owner review means a change to a guarded or protected path that
+`CODEOWNERS` assigns to the maintainer needs their approval. GitHub does not let an author approve
+their own pull request, so the bypass is how the maintainer merges their own change to such a path. In
+`pull_request` mode it lets an organization admin merge a pull request that has not met the ruleset's
+rules, including `ci`; it does not let anyone push to the branch directly. No rule on the `release`
+branch. A tag ruleset on `v*` may block update and deletion but never creation, which `publish-release`
+needs to push its tag. *Evidence:* urzua ADR-95 §4; status-page decisions 547 and 559; the live
+rulesets on urzua (`release`), garita, agent-cli-kit, decision-agent-kit and this repository (`main`)
+match this. *How:* **stated**; a repository setting the maintainer applies (§5).
 
 **R10. The records gate.** A repository with records runs `urzua-gate` from urzua, pinned by SHA,
 with `fetch-depth: 0`. *Evidence:* urzua ADR-71, MILE-180; used by all four repositories. *How:*
@@ -303,4 +305,4 @@ Each unit lands with its tests and is adopted by one project before the next sta
 > | 2026-11-25 | Build step 2's `workflow-lint` is a composite action, not a reusable workflow, and checks R1 as well. **Why:** an action finds its own script through `github.action_path`, while a reusable workflow would have to pin this repository's SHA from inside the commit that creates it (§3). The rules it checks are unchanged. | **structural** |
 > | 2026-11-28 | Build step 6's `changeset` is a composite action, not a reusable workflow. **Why:** an action finds its own script through `github.action_path`, so the logic has planted tests, and the caller's job keeps the name `changeset` that R1 exempts off pull requests. What a project must do is unchanged. The maintainer chose it. Their answer: "action" (status-page decision 89). | **structural** |
 > | 2026-11-29 | R11's *How* and build step 5 name the `agent-cli-contract` composite action, not a reusable workflow `agent-cli-contract.yml`. **Why:** the unit has been an action since `v0.4.0` (pull request #7, merged with the maintainer's approval), for the reason the 2026-11-25 `workflow-lint` row gives; the record now says what was built. What a project must do is unchanged. | **structural** |
-> | 2026-12-01 | R9 requires code-owner review, so a change to a guarded or protected path that `CODEOWNERS` assigns to the maintainer needs their approval, with stale approvals dismissed on push and last-push approval not required. A repository may give the organization-admin role a bypass in `pull_request` mode only. R9's evidence names the live rulesets on all five repositories. §5's ruleset example follows; it keeps no bypass actor, which R9 still allows. **Why:** with 0 required approvals and no code-owner review, a pull request that changed a guarded or protected path could merge without the maintainer's approval. GitHub does not let an author approve their own pull request, so without the bypass the maintainer could not merge their own change to such a path. The maintainer approved both. Their answers: "amend it" (status-page decision 547) and "b: bypass for me" (status-page decision 559). The rulesets on all five repositories already carry the required settings and the bypass is optional, so no repository has to change. | **substantive** |
+> | 2026-12-01 | R9 requires code-owner review, so a change to a guarded or protected path that `CODEOWNERS` assigns to the maintainer needs their approval, with stale approvals dismissed on push and last-push approval not required. A repository may give the organization-admin role a bypass in `pull_request` mode only. R9's evidence names the live rulesets on all five repositories. §5's ruleset example sets the same values and keeps no bypass actor, which R9 still allows. **Why:** with 0 required approvals and no code-owner review, a pull request that changed a guarded or protected path could merge without the maintainer's approval. GitHub does not let an author approve their own pull request, so without the bypass the maintainer could not merge their own change to such a path. The maintainer approved both. Their answers: "amend it" (status-page decision 547) and "b: bypass for me" (status-page decision 559). The rulesets on all five repositories already carry the required settings and the bypass is optional, so no repository has to change. | **substantive** |
