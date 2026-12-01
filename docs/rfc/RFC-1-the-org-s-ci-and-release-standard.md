@@ -130,9 +130,9 @@ amendment (attestation is blocking); garita RFC-4 §2 and §5, and garita's `pub
 sole maintainer), code-owner review required, stale approvals dismissed on push, last-push approval
 not required, `ci` required (GitHub Actions source), force pushes and deletion blocked, no bypass
 actor. Code-owner review means a change to a guarded or protected path that `CODEOWNERS` assigns to the
-maintainer needs their approval. No rule on the `release` branch. A tag ruleset on `v*` may block update and deletion but
-never creation, which `publish-release` needs to push its tag. *Evidence:* urzua
-ADR-95 §4; status-page decision 547; the live rulesets on urzua (`release`), garita, agent-cli-kit,
+maintainer needs their approval. No rule on the `release` branch. A tag ruleset on `v*` may block
+update and deletion but never creation, which `publish-release` needs to push its tag. *Evidence:*
+urzua ADR-95 §4; status-page decision 547; the live rulesets on urzua (`release`), garita, agent-cli-kit,
 decision-agent-kit and this repository (`main`) match this. *How:* **stated**; a repository setting the
 maintainer applies (§5).
 
