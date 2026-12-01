@@ -24,7 +24,7 @@ record_types:
         - {name: Motivation}
         - {name: Proposal}
   milestone:
-    dir: docs/milestone
+    dir: docs/milestones
     required_fields: [Stable-Id, Status, Date, Author]
     header_shape: yaml-frontmatter
     prefix: MILE
