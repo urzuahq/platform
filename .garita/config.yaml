@@ -17,6 +17,7 @@ risk:
     - "ci/**/*release*/**"
     - "ci/**/*secret*"
     - "ci/**/*secret*/**"
+    - ".orch/**"
   match:
     - { paths: ["README.md"], class: routine }
     - { paths: ["ci/actions/**", "ci/scripts/**", "ci/templates/**", "Makefile"], class: core }
