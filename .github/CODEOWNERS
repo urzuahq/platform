@@ -11,6 +11,7 @@
 
 /.github/            @beauwilliams
 /.garita/            @beauwilliams
+/.orch/              @beauwilliams
 /docs/rfc/           @beauwilliams
 /ci/**/*release*     @beauwilliams
 /ci/**/*secret*      @beauwilliams
