@@ -99,7 +99,7 @@ authority:
       by: maintainers
     # docs/rfc is left to garita and CODEOWNERS, so a Draft RFC can still be
     # created; the rfc gate above holds every acceptance.
-    - paths: [".github", ".garita", ".orch", ".urzua", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**"]
+    - paths: [".github", ".garita", ".orch", ".urzua", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**", "ci/actions/homebrew-bump/**"]
       by: maintainers
 harness:
   outside_writes: shared

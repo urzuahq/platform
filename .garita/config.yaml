@@ -1,7 +1,8 @@
 schema_version: 1
 
 # Only protected paths need a person (decision 1064): the gate itself, the
-# org's records config, the RFCs, and release and secret handling. Every
+# org's records config, the RFCs, release and secret handling, and the
+# step that pushes formulae to another repository. Every
 # other change merges once its checks and an independent review are green.
 # .github/CODEOWNERS names the maintainer on exactly the protected paths.
 risk:
@@ -18,6 +19,7 @@ risk:
     - "ci/**/*release*/**"
     - "ci/**/*secret*"
     - "ci/**/*secret*/**"
+    - "ci/actions/homebrew-bump/**"
     - ".orch/**"
     - ".urzua/**"
   match:
