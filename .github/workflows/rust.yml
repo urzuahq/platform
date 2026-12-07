@@ -15,6 +15,8 @@ name: rust
 #                      before it exits, such as `myproject-`.
 #   os                 A JSON array of runner labels the tests run on. Default
 #                      `["ubuntu-latest"]`. Lint and build run on ubuntu-latest.
+#                      Only x86-64 ubuntu and arm64 macos labels are accepted,
+#                      the platforms install-nextest has builds for.
 #   shards             How many nextest partitions each os runs (R13), a whole
 #                      number from 1. Default 1, one unpartitioned job.
 #   filter             A nextest filterset passed as -E; empty runs every test.
@@ -110,8 +112,17 @@ jobs:
       - id: list
         env:
           SHARDS: ${{ inputs.shards }}
+          OS: ${{ inputs.os }}
         run: |
           set -euo pipefail
+          # macos-13 and older are Intel, and *-arm ubuntu is arm64: install-nextest has no build for either.
+          bad=$(jq -r 'if type == "array" and length > 0 then .[] else "not a non-empty JSON array" end
+            | select(type != "string" or (test("^(ubuntu-(latest|[0-9]+\\.04)|macos-(latest|1[4-9]|[2-9][0-9]))$") | not))' <<< "$OS") \
+            || { echo "::error::os is not JSON: $OS"; exit 1; }
+          if [ -n "$bad" ]; then
+            echo "::error::os may name only x86-64 ubuntu or arm64 macos runners; refused: $(tr '\n' ' ' <<< "$bad")"
+            exit 1
+          fi
           if ! [[ "$SHARDS" =~ ^[1-9][0-9]*$ ]]; then
             echo "::error::shards must be a whole number from 1, not '$SHARDS'"
             exit 1

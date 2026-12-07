@@ -92,6 +92,11 @@ inputs = ((on.get("workflow_call") or {}).get("inputs")) or {}
 if "shards" not in inputs:
     problems.append("no shards input")
 
+shards_env = {k: v for st in (jobs.get("shards") or {}).get("steps") or []
+              for k, v in (st.get("env") or {}).items()}
+if shards_env.get("OS") != "${{ inputs.os }}":
+    problems.append("the shards job does not check the os input")
+
 result = jobs.get("result")
 if result is None:
     problems.append("no result job")
@@ -147,6 +152,7 @@ plant "install-nextest removed" 'install-nextest action' '/ci\/actions\/install-
 plant "rust-tests removed" 'rust-tests action' 's|ci/actions/rust-tests@|ci/actions/other@|'
 plant "rust-tests moved out of the test job" 'test job does not use the rust-tests' \
   '/^  test:$/,/^  result:$/s|ci/actions/rust-tests@|ci/actions/other@|'
+# shellcheck disable=SC2016 # the sed pattern holds a literal ${{ inputs.leak-prefix }}, not a shell expansion
 plant "rust-tests without the leak prefix" 'leak-prefix input' 's|leak-prefix: ${{ inputs.leak-prefix }}|leak-prefix: x-|'
 plant "partition as the bare shard number" 'shard/shards' "s|partition: .*|partition: \${{ matrix.shard }}|"
 plant "a job without rustup toolchain install" 'build job runs cargo' \
@@ -161,6 +167,7 @@ plant "a platform action at a tag" '40-hex' 's|\(urzuahq/platform/ci/actions/ins
 plant "a platform action at a short SHA" '40-hex' 's|\(urzuahq/platform/ci/actions/rust-tests\)@\([0-9a-f]\{12\}\)[0-9a-f]*|\1@\2|'
 plant "two platform SHAs" 'more than one SHA' 's|\(urzuahq/platform/ci/actions/ci-gate\)@[0-9a-f]*|\1@0000000000000000000000000000000000000000|'
 plant "a platform workflow path" '40-hex' 's|urzuahq/platform/ci/actions/ci-gate@|urzuahq/platform/.github/workflows/x.yml@|'
+plant "the os check removed" 'check the os input' '/^          OS: .*inputs\.os/d'
 plant "no shards input" 'no shards input' 's|^      shards:$|      partitions:|'
 plant "result missing a job in needs" 'does not need build' 's|needs: \[lint, build, shards, test\]|needs: [lint, shards, test]|'
 plant "result without if: always()" 'if: always()' "/^  result:\$/,\$s|if: always()|if: success()|"
