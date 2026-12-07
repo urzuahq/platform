@@ -1,0 +1,173 @@
+name: rust
+
+# RFC-1 R14's Rust profile, called from a project's checks workflow (R3).
+# Jobs: lint (fmt, clippy, machete, deny), build, test (nextest and doctests
+# under the leak guard, on os x shard) and result, which a caller's ci job
+# needs (R1). The toolchain comes from the workspace's rust-toolchain.toml,
+# and rust-cache is written only on main.
+#
+# Inputs:
+#   ref                The commit to check out; empty checks out the event's
+#                      commit.
+#   working-directory  The Cargo workspace root, relative to the repository
+#                      root. Default `.`.
+#   leak-prefix        Required. The TMPDIR entry prefix a test must remove
+#                      before it exits, such as `myproject-`.
+#   os                 A JSON array of runner labels the tests run on. Default
+#                      `["ubuntu-latest"]`. Lint and build run on ubuntu-latest.
+#                      Only x86-64 ubuntu and arm64 macos labels are accepted,
+#                      the platforms install-nextest has builds for.
+#   shards             How many nextest partitions each os runs (R13), a whole
+#                      number from 1. Default 1, one unpartitioned job.
+#   filter             A nextest filterset passed as -E; empty runs every test.
+#                      The doctests ignore it.
+#
+# This repository's actions are referenced by full path at one SHA, never
+# `./`, which in a called workflow is the caller's checkout (RFC-1 §3).
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: false
+        default: ""
+      working-directory:
+        type: string
+        required: false
+        default: .
+      leak-prefix:
+        type: string
+        required: true
+      os:
+        type: string
+        required: false
+        default: '["ubuntu-latest"]'
+      shards:
+        type: number
+        required: false
+        default: 1
+      filter:
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: ${{ inputs.working-directory }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - uses: urzuahq/platform/ci/actions/install-cargo-tools@9920359e1ad9b3a9a21bf81e13b783280dfd0f64 # v0.7.0
+      - run: cargo machete
+      - run: cargo deny check
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: ${{ inputs.working-directory }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo build --workspace --locked
+
+  # A matrix cannot count from a number, so this turns shards into [1..n].
+  shards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - id: list
+        env:
+          SHARDS: ${{ inputs.shards }}
+          OS: ${{ inputs.os }}
+        run: |
+          set -euo pipefail
+          # macos-13 and older are Intel, and *-arm ubuntu is arm64: install-nextest has no build for either.
+          bad=$(jq -r 'if type == "array" and length > 0 then .[] else "not a non-empty JSON array" end
+            | select(type != "string" or (test("^(ubuntu-(latest|[0-9]+\\.04)|macos-(latest|1[4-9]|[2-9][0-9]))$") | not))' <<< "$OS") \
+            || { echo "::error::os is not JSON: $OS"; exit 1; }
+          if [ -n "$bad" ]; then
+            echo "::error::os may name only x86-64 ubuntu or arm64 macos runners; refused: $(tr '\n' ' ' <<< "$bad")"
+            exit 1
+          fi
+          if ! [[ "$SHARDS" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::shards must be a whole number from 1, not '$SHARDS'"
+            exit 1
+          fi
+          echo "list=[$(seq -s, 1 "$SHARDS")]" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: test (${{ matrix.os }}, ${{ matrix.shard }}/${{ inputs.shards }})
+    needs: shards
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os) }}
+        shard: ${{ fromJSON(needs.shards.outputs.list) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - run: rustup toolchain install
+        working-directory: ${{ inputs.working-directory }}
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: ${{ inputs.working-directory }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: urzuahq/platform/ci/actions/install-nextest@9920359e1ad9b3a9a21bf81e13b783280dfd0f64 # v0.7.0
+      - uses: urzuahq/platform/ci/actions/rust-tests@9920359e1ad9b3a9a21bf81e13b783280dfd0f64 # v0.7.0
+        with:
+          working-directory: ${{ inputs.working-directory }}
+          leak-prefix: ${{ inputs.leak-prefix }}
+          partition: ${{ inputs.shards > 1 && format('{0}/{1}', matrix.shard, inputs.shards) || '' }}
+          filter: ${{ inputs.filter }}
+
+  result:
+    needs: [lint, build, shards, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    steps:
+      - uses: urzuahq/platform/ci/actions/ci-gate@9920359e1ad9b3a9a21bf81e13b783280dfd0f64 # v0.7.0
+        with:
+          needs: ${{ toJSON(needs) }}
