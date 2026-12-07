@@ -35,6 +35,9 @@ expect 1 "a nested prefixed entry under a leak counts once" "1 'p-*'" p- sh -c '
 expect 0 "a prefixed entry below depth 1 is ignored" "" p- sh -c 'mkdir -p "$TMPDIR/scratch/p-b"'
 expect 2 "no prefix" "usage" "" true
 expect 2 "no command" "usage" p-
+for bad in a/ '*' '[x]' 'p *'; do
+  expect 2 "prefix '$bad' is refused" "must match" "$bad" true
+done
 
 listed=$(TMPDIR="$tmp" "$guard" p- sh -c 'for i in $(seq 25); do touch "$TMPDIR/p-$i"; done' 2>&1 | grep -c '^  p-')
 if [ "$listed" -ne 20 ]; then echo "  FAIL  lists 20 of 25 leaks (listed $listed)"; fail=1; else echo "  ok    lists 20 of 25 leaks"; fi

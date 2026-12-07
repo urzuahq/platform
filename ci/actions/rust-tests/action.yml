@@ -11,7 +11,9 @@ inputs:
     required: false
     default: .
   leak-prefix:
-    description: The TMPDIR entry prefix a test must remove before it exits, such as `myproject-`.
+    description: >-
+      The TMPDIR entry prefix a test must remove before it exits, such as
+      `myproject-`; letters, digits, `.`, `_` and `-` only.
     required: true
   partition:
     description: >-
@@ -24,7 +26,10 @@ inputs:
     required: false
     default: ""
   doctests:
-    description: Run `cargo test --doc` after nextest.
+    description: >-
+      Run `cargo test --doc` after nextest; a failing nextest skips them. The
+      doctests ignore `filter`, so when a caller runs several test matrices,
+      every matrix but one sets this to false.
     required: false
     default: "true"
 

@@ -16,7 +16,10 @@ mkdir "$tmp/bin" "$tmp/nonextest"
 cat > "$tmp/bin/cargo" <<'STUB'
 #!/usr/bin/env bash
 echo "cargo $*" >> "$CALLS"
-case "$*" in *--doc*) [ "${LEAK_DOC:-}" != 1 ] || touch "$TMPDIR/p-doc" ;; esac
+case "$*" in
+  *--doc*) [ "${LEAK_DOC:-}" != 1 ] || touch "$TMPDIR/p-doc" ;;
+  *nextest*) [ "${LEAK_NX:-}" != 1 ] || touch "$TMPDIR/p-nx" ;;
+esac
 exit "${CARGO_EXIT:-0}"
 STUB
 printf '#!/bin/sh\n' > "$tmp/bin/cargo-nextest"
@@ -52,6 +55,8 @@ PARTITION=3/3 expect 0 "a later shard skips the doctests" "$nx --partition count
 PARTITION=2/12 FILTER='kind(lib)' expect 0 "filter and partition together" "$nx -E kind(lib) --partition count:2/12"
 CARGO_EXIT=4 expect 4 "a nextest failure stops before doctests" "$nx"
 LEAK_DOC=1 expect 1 "a doctest leak fails" "$nx\n$doc"
+LEAK_NX=1 expect 1 "a nextest leak fails before doctests" "$nx"
+LEAK_NX=1 CARGO_EXIT=4 expect 1 "a nextest leak with a failing nextest gives 1" "$nx"
 for bad in 0/3 4/3 3 a/b 1/0 01/3 -1/3 1/3/5 ' 1/3' 'count:1/3'; do
   PARTITION="$bad" expect 2 "partition '$bad' is refused" ""
 done

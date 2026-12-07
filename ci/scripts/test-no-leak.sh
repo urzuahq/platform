@@ -10,6 +10,11 @@ if [ $# -lt 2 ] || [ -z "$1" ]; then
   exit 2
 fi
 prefix="$1"
+# find -name treats the prefix as a pattern; a / or glob character would match nothing and pass a leak.
+if ! [[ "$prefix" =~ ^[A-Za-z0-9._-]+$ ]]; then
+  echo "test-no-leak: the prefix must match [A-Za-z0-9._-]+, not '$prefix'" >&2
+  exit 2
+fi
 shift
 
 guard=$(mktemp -d "${TMPDIR:-/tmp}/leakguard.XXXXXX") || exit 2
