@@ -1,0 +1,43 @@
+name: rust tests
+description: >-
+  Runs a Rust workspace's tests under the leak guard (RFC-1 R14): nextest,
+  then doctests, which nextest skips. A test that leaves a `<leak-prefix>*`
+  entry in its TMPDIR fails the run. Never installs anything: the caller runs
+  ci/actions/install-nextest first, and a missing cargo-nextest fails.
+
+inputs:
+  working-directory:
+    description: The Cargo workspace root, relative to the workspace.
+    required: false
+    default: .
+  leak-prefix:
+    description: The TMPDIR entry prefix a test must remove before it exits, such as `myproject-`.
+    required: true
+  partition:
+    description: >-
+      Empty for one job, or `i/n` to run shard i of n through nextest's
+      `--partition count:i/n` (R13). Only shard 1 runs the doctests.
+    required: false
+    default: ""
+  filter:
+    description: A nextest filterset passed as `-E`; empty runs every test.
+    required: false
+    default: ""
+  doctests:
+    description: Run `cargo test --doc` after nextest.
+    required: false
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - name: run nextest and doctests under the leak guard
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        LEAK_PREFIX: ${{ inputs.leak-prefix }}
+        PARTITION: ${{ inputs.partition }}
+        FILTER: ${{ inputs.filter }}
+        DOCTESTS: ${{ inputs.doctests }}
+        RUN: ${{ github.action_path }}/../../scripts/rust-tests.sh
+      run: '"$RUN"'

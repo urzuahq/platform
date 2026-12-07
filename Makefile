@@ -12,6 +12,8 @@ scripts-test:
 	ci/scripts/tool-pins.test.sh
 	ci/scripts/contract-pin.test.sh
 	ci/scripts/changeset.test.sh
+	ci/scripts/test-no-leak.test.sh
+	ci/scripts/rust-tests.test.sh
 	agents/identity/identity.test.sh
 
 shellcheck:
