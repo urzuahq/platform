@@ -10,7 +10,7 @@ if [ $# -lt 2 ] || [ -z "$1" ]; then
   exit 2
 fi
 prefix="$1"
-# find -name treats the prefix as a pattern; a / or glob character would match nothing and pass a leak.
+# find -name treats the prefix as a pattern; a / or glob character would not match the prefix literally.
 if ! [[ "$prefix" =~ ^[A-Za-z0-9._-]+$ ]]; then
   echo "test-no-leak: the prefix must match [A-Za-z0-9._-]+, not '$prefix'" >&2
   exit 2
@@ -25,7 +25,7 @@ status=$?
 
 leaked=$(find "$guard" -mindepth 1 -maxdepth 1 -name "$prefix*" | sort)
 if [ -n "$leaked" ]; then
-  echo "test-no-leak: the command left $(wc -l <<< "$leaked") '$prefix*' entries in its TMPDIR (first 20):" >&2
+  echo "test-no-leak: the command left $(wc -l <<< "$leaked" | tr -d ' ') '$prefix*' entries in its TMPDIR (first 20):" >&2
   head -n 20 <<< "$leaked" | while IFS= read -r e; do echo "  ${e##*/}"; done >&2
   exit 1
 fi
