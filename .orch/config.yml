@@ -2,3 +2,4 @@ page:
   merge: true
   accept:
     check: "urzua check {record}"
+  apply: true
