@@ -1,14 +1,15 @@
 schema_version: 1
 
-# A shared unit reaches a caller only through a tag the maintainer cuts, so core
-# merges without a person. .github/workflows/** and .garita/** are guarded by
-# construction (garita RFC-3 §3), which covers every reusable workflow.
-# .github/CODEOWNERS names the maintainer on exactly the guarded paths below.
+# Only protected paths need a person (decision 1064): the gate itself, the
+# org's records config, the RFCs, and release and secret handling. Every
+# other change merges once its checks and an independent review are green.
+# .github/CODEOWNERS names the maintainer on exactly the protected paths.
 risk:
   classes:
     - { name: routine, approvals: 0 }
     - { name: core, approvals: 0 }
-    - { name: guarded, approvals: 1, author_counts: false }
+    - { name: guarded, approvals: 0 }
+    - { name: protected, approvals: 1, author_counts: false }
   default: guarded
   protected:
     - ".github/**"
@@ -18,6 +19,7 @@ risk:
     - "ci/**/*secret*"
     - "ci/**/*secret*/**"
     - ".orch/**"
+    - ".urzua/**"
   match:
     - { paths: ["README.md"], class: routine }
     - { paths: ["ci/actions/**", "ci/scripts/**", "ci/templates/**", "Makefile"], class: core }

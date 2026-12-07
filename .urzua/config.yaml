@@ -59,6 +59,7 @@ embodiment:
     - {state: Specified, evidence: spec}
   none: Not started
 rules:
+  diff.decider-required: {level: error, require_evidence: true}
   status.delivery-agreement: error
   header.required-fields: error
   status.undeclared-value: error
@@ -82,5 +83,23 @@ rules:
 authority:
   decider_table: base
   waivable: never
+  # Agents author as the urzuahq-agents App, so the maintainer's current
+  # approval is the evidence; the App alone is never a decider.
+  evidence: [pr-author, pr-approver]
+  deciders:
+    maintainers:
+      logins:
+        - beauwilliams
+  gates:
+    - type: rfc
+      to: [Accepted, Rejected, Superseded]
+      by: maintainers
+    - type: milestone
+      to: [InProgress, Done, WontDo, Paused]
+      by: maintainers
+    # docs/rfc is left to garita and CODEOWNERS, so a Draft RFC can still be
+    # created; the rfc gate above holds every acceptance.
+    - paths: [".github", ".garita", ".orch", ".urzua", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**"]
+      by: maintainers
 harness:
   outside_writes: shared
