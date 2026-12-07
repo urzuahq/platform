@@ -7,6 +7,8 @@
 /docs/rfc/           @beauwilliams
 /ci/**/*release*     @beauwilliams
 /ci/**/*secret*      @beauwilliams
+# Pushes to another repository with a write credential.
+/ci/actions/homebrew-bump/ @beauwilliams
 # garita also protects .tla and .qnt specs in any case; CODEOWNERS has no
 # character classes, so only these spellings are listed.
 *.tla                @beauwilliams
