@@ -11,6 +11,11 @@
 #   REPO, PR_NUMBER, GH_TOKEN  for the actors file
 #
 # Exit codes: 0 pass, 1 blocking findings, 2 a run that could not run.
+#
+# A change that touches no record leaves the diff run nothing to examine, and
+# garita fails a required check that examined nothing. That alone is accepted
+# when the run over every record passed having examined some: any urzua
+# finding, or urzua exiting non-zero, still fails the gate.
 set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -31,9 +36,16 @@ if [ -n "$base" ] && ! git rev-parse --verify --quiet "refs/remotes/origin/$base
   exit 2
 fi
 
+# Exits 0 when every blocking finding in the report is garita's zero-exit no-op.
+only_empty() {
+  jq -e '[.findings[]? | select(.severity == "error")]
+    | length > 0 and all(.rule == "no-op" and (.message | endswith("examined nothing")) and (.message | contains("exited with code") | not))' "$1" >/dev/null 2>&1
+}
+
 codes=()
 garita run --trigger ci "$check" >"$out/all.json"
-codes+=("garita run --trigger ci:$?")
+all_code=$?
+codes+=("garita run --trigger ci:$all_code")
 cat "$out/all.json"
 
 if [ -n "$base" ]; then
@@ -49,8 +61,14 @@ if [ -n "$base" ]; then
   fi
   # The push trigger's scope is the change against --base, so urzua gets --base and --actors.
   garita run --trigger push --base "origin/$base" ${actors_args[@]+"${actors_args[@]}"} "$check" >"$out/base.json"
-  codes+=("garita run --base origin/$base:$?")
+  base_code=$?
   cat "$out/base.json"
+  if [ "$base_code" -eq 1 ] && [ "$all_code" -eq 0 ] && only_empty "$out/base.json" \
+    && jq -e '(.examined.files // 0) > 0' "$out/all.json" >/dev/null 2>&1; then
+    echo "::notice::records: the change touches no record, so the run against origin/$base examined nothing; the run over every record passed"
+    base_code=0
+  fi
+  codes+=("garita run --base origin/$base:$base_code")
 fi
 
 verdict=0
