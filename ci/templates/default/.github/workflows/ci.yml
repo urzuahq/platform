@@ -44,9 +44,9 @@ jobs:
           QUEUE_BASE: ${{ github.event.merge_group.base_ref }}
         run: echo "ref=${PR_BASE:-${QUEUE_BASE#refs/heads/}}" >> "$GITHUB_OUTPUT"
       # The v0.9.0 SHA is unknown until that tag is cut; it replaces the zeros.
-      - uses: urzuahq/platform/ci/actions/install-garita@0000000000000000000000000000000000000000 # v0.9.0
-      - uses: urzuahq/platform/ci/actions/install-urzua@0000000000000000000000000000000000000000 # v0.9.0
-      - uses: urzuahq/platform/ci/actions/records@0000000000000000000000000000000000000000 # v0.9.0
+      - uses: urzuahq/platform/ci/actions/install-garita@b658896beff523e9554bb55de3fbe3e69ab47b5f # v0.10.0
+      - uses: urzuahq/platform/ci/actions/install-urzua@b658896beff523e9554bb55de3fbe3e69ab47b5f # v0.10.0
+      - uses: urzuahq/platform/ci/actions/records@b658896beff523e9554bb55de3fbe3e69ab47b5f # v0.10.0
         with:
           base-ref: ${{ steps.base.outputs.ref }}
 
