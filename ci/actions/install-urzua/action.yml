@@ -1,0 +1,32 @@
+name: install urzua
+description: >-
+  Installs the pinned urzua release for the runner's OS and architecture,
+  verified against its SHA-256, and puts it on PATH, where garita finds the
+  records check's tool. The one place the urzua version and checksums are
+  written: every workflow that needs urzua uses this action, and
+  ci/scripts/tool-pins.test.sh fails when a workflow carries its own copy of
+  the pin. An upgrade is a change to this file alone.
+
+runs:
+  using: composite
+  steps:
+    - name: install urzua 0.4.20 (pinned, checksummed)
+      shell: bash
+      run: |
+        set -euo pipefail
+        version=0.4.20
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64)
+            target=x86_64-unknown-linux-gnu
+            sha256=26ea0a31db35bf59926aba7477ef92bf93e179d584888bf42b071e4010e304e9 ;;
+          macOS-ARM64)
+            target=aarch64-apple-darwin
+            sha256=f88f3775c7b86f964b7ea8802c10b34feb9e3be4c38573da6ec896140aff4864 ;;
+          *) echo "install-urzua: no pinned build for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
+        esac
+        mkdir -p "$RUNNER_TEMP/urzua" && cd "$RUNNER_TEMP/urzua"
+        curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o urzua.tgz "https://github.com/urzuahq/urzua/releases/download/v$version/urzua-$target.tar.gz"
+        echo "$sha256  urzua.tgz" | shasum -a 256 -c -
+        tar -xzf urzua.tgz
+        echo "$PWD/urzua-$target" >> "$GITHUB_PATH"
+        "$PWD/urzua-$target/urzua" --version

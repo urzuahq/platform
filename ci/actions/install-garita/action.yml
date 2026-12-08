@@ -1,0 +1,31 @@
+name: install garita
+description: >-
+  Installs the pinned garita release for the runner's OS and architecture,
+  verified against its SHA-256, and puts it on PATH. The one place the garita
+  version and checksums are written: every workflow that needs garita uses this
+  action, and ci/scripts/tool-pins.test.sh fails when a workflow carries its
+  own copy of the pin. An upgrade is a change to this file alone.
+
+runs:
+  using: composite
+  steps:
+    - name: install garita 0.4.0 (pinned, checksummed)
+      shell: bash
+      run: |
+        set -euo pipefail
+        version=0.4.0
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64)
+            target=x86_64-unknown-linux-gnu
+            sha256=ae48023d03ddc86084ab2433c15258aa7c6073d6f7b598e79c11225542ed8306 ;;
+          macOS-ARM64)
+            target=aarch64-apple-darwin
+            sha256=5501bb1164a21974998e649a8be79e8454c6367a8c4c1bc6dc2033e14d78d80a ;;
+          *) echo "install-garita: no pinned build for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
+        esac
+        mkdir -p "$RUNNER_TEMP/garita" && cd "$RUNNER_TEMP/garita"
+        curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o garita.tgz "https://github.com/urzuahq/garita/releases/download/v$version/garita-$target.tar.gz"
+        echo "$sha256  garita.tgz" | shasum -a 256 -c -
+        tar -xzf garita.tgz
+        echo "$PWD/garita-$target" >> "$GITHUB_PATH"
+        "$PWD/garita-$target/garita" --version

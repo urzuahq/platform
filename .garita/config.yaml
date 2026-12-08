@@ -1,8 +1,9 @@
 schema_version: 1
 
 # Only protected paths need a person (decision 1064): the gate itself, the
-# org's records config, the RFCs, release and secret handling, and the
-# step that pushes formulae to another repository. Every
+# org's records config, the RFCs, release and secret handling, the
+# step that pushes formulae to another repository, and the records gate's
+# actions and scripts, which ci.yml runs from the pull request's head. Every
 # other change merges once its checks and an independent review are green.
 # .github/CODEOWNERS names the maintainer on exactly the protected paths.
 risk:
@@ -20,6 +21,11 @@ risk:
     - "ci/**/*secret*"
     - "ci/**/*secret*/**"
     - "ci/actions/homebrew-bump/**"
+    - "ci/actions/install-garita/**"
+    - "ci/actions/install-urzua/**"
+    - "ci/actions/records/**"
+    - "ci/scripts/records.sh"
+    - "ci/scripts/pr-actors.sh"
     - ".orch/**"
     - ".urzua/**"
   match:
@@ -31,3 +37,13 @@ checks:
     run: make ci
     parser: exit-code
     on: [ci]
+  # The records gate (RFC-1 R10), with urzua found on PATH. `push` is the
+  # trigger whose scope is the change against --base. Once on main, main's
+  # definition is the one a pull request runs, so a change cannot redefine it.
+  # The push trigger also makes garita's pre-push hook, where installed, run
+  # records locally: without urzua on PATH the check does not run and blocks
+  # the push, and without an actors file urzua's require_evidence errors on a
+  # gated move.
+  records:
+    native: urzua
+    on: [push, ci]
