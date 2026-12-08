@@ -4,6 +4,13 @@ page:
     check: "urzua check {record}"
   apply: true
 gates:
+  coderabbit-strict:
+    trigger: {mode: auto, comment: "@coderabbitai review", as: user}
+    result: {review_by: "coderabbitai[bot]", unavailable_text: ["Rate limit exceeded"]}
+    when: {classes: [protected, guarded]}
+    unavailable: block
   coderabbit:
     trigger: {mode: auto, comment: "@coderabbitai review", as: user}
     result: {review_by: "coderabbitai[bot]", unavailable_text: ["Rate limit exceeded"]}
+    when: {classes: [core], code_only: true}
+    unavailable: proceed
