@@ -3,3 +3,7 @@ page:
   accept:
     check: "urzua check {record}"
   apply: true
+gates:
+  coderabbit:
+    trigger: {mode: auto, comment: "@coderabbitai review", as: user}
+    result: {review_by: "coderabbitai[bot]", unavailable_text: ["Rate limit exceeded"]}
