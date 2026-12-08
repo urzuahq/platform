@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Cases for records.sh over a stub garita: the right two runs, the actors file
 # only when asked and readable, a shallow checkout or a missing base refused,
-# and a gate that fails on blocking findings or a run that could not run.
+# a gate that fails on blocking findings or a run that could not run, and a
+# change touching no record that passes only on garita's zero-exit no-op.
 set -uo pipefail
 
 script="$(cd "$(dirname "$0")" && pwd)/records.sh"
@@ -11,10 +12,9 @@ mkdir -p "$tmp/bin"
 cat > "$tmp/bin/garita" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >> "$STUB_DIR/calls"
-echo '{"status":"stub"}'
 case "$*" in
-  *"--trigger push"*) exit "${BASE_EXIT:-0}" ;;
-  *) exit "${ALL_EXIT:-0}" ;;
+  *"--trigger push"*) echo "${BASE_JSON:-{\"status\":\"stub\"\}}"; exit "${BASE_EXIT:-0}" ;;
+  *) echo "${ALL_JSON:-{\"status\":\"stub\"\}}"; exit "${ALL_EXIT:-0}" ;;
 esac
 STUB
 cat > "$tmp/bin/gh" <<'STUB'
@@ -81,6 +81,30 @@ expect 2 "a run that could not run outranks blocking findings" "$got" "$all|run 
 
 run "$tmp/full" ALL_EXIT=3; got=$?
 expect 2 "an unexpected exit is not a pass" "$got" "$all"
+
+noop='{"severity":"error","rule":"no-op","message":"records examined nothing"}'
+crashed='{"severity":"error","rule":"no-op","message":"records exited with code 1 and examined nothing"}'
+decider='{"severity":"error","rule":"urzua/diff.decider-required","message":"no approval"}'
+seen='{"examined":{"files":5},"findings":[]}'
+both="$all|run --trigger push --base origin/main records"
+
+run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON="{\"findings\":[$noop]}" ALL_JSON="$seen"; got=$?
+expect 0 "a change touching no record passes when every record was checked" "$got" "$both"
+
+run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON="{\"findings\":[$noop]}" ALL_JSON='{"examined":{"files":0},"findings":[]}'; got=$?
+expect 1 "an empty change still fails when the run over every record examined nothing" "$got" "$both"
+
+run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON="{\"findings\":[$noop]}" ALL_EXIT=1 ALL_JSON="$seen"; got=$?
+expect 1 "an empty change still fails when the run over every record failed" "$got" "$both"
+
+run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON="{\"findings\":[$noop,$decider]}" ALL_JSON="$seen"; got=$?
+expect 1 "an urzua finding beside the no-op fails the gate" "$got" "$both"
+
+run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON="{\"findings\":[$crashed]}" ALL_JSON="$seen"; got=$?
+expect 1 "urzua exiting non-zero and examining nothing fails the gate" "$got" "$both"
+
+run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON='not json' ALL_JSON="$seen"; got=$?
+expect 1 "an unreadable report on the change fails the gate" "$got" "$both"
 
 run "$tmp/shallow" BASE_REF=main; got=$?
 expect 2 "a shallow checkout is refused before garita runs" "$got" ""
