@@ -80,7 +80,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,9 +94,10 @@ jobs:
           PR_BASE: ${{ github.base_ref }}
           QUEUE_BASE: ${{ github.event.merge_group.base_ref }}
         run: echo "ref=${PR_BASE:-${QUEUE_BASE#refs/heads/}}" >> "$GITHUB_OUTPUT"
-      - uses: urzuahq/urzua/.github/actions/urzua-gate@c72d0082896e602699f0b4e2ade3c78e1e039551 # v0.4.15
+      - uses: ./ci/actions/install-garita
+      - uses: ./ci/actions/install-urzua
+      - uses: ./ci/actions/records
         with:
-          version: v0.4.15
           base-ref: ${{ steps.base.outputs.ref }}
           actors: "true"
 
@@ -115,11 +116,15 @@ jobs:
       - uses: ./ci/actions/install-knope
       - uses: ./ci/actions/install-nextest
       - uses: ./ci/actions/install-cargo-tools
+      - uses: ./ci/actions/install-garita
+      - uses: ./ci/actions/install-urzua
       - run: |
           knope --version
           cargo-nextest nextest --version
           cargo-deny --version
           cargo-machete --version
+          garita --version
+          urzua --version
 
   # The pin check over the network, against the kit's v1.1.0 as a tool vendors
   # it. The conformance runner needs a built tool and runs in the adopters.

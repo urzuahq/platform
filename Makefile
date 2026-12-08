@@ -10,6 +10,8 @@ scripts-test:
 	ci/scripts/workflow-lint.test.sh
 	ci/scripts/pyyaml-pin.test.sh
 	ci/scripts/tool-pins.test.sh
+	ci/scripts/pr-actors.test.sh
+	ci/scripts/records.test.sh
 	ci/scripts/contract-pin.test.sh
 	ci/scripts/changeset.test.sh
 	ci/scripts/test-no-leak.test.sh

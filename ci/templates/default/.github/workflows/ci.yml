@@ -30,7 +30,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,9 +43,11 @@ jobs:
           PR_BASE: ${{ github.base_ref }}
           QUEUE_BASE: ${{ github.event.merge_group.base_ref }}
         run: echo "ref=${PR_BASE:-${QUEUE_BASE#refs/heads/}}" >> "$GITHUB_OUTPUT"
-      - uses: urzuahq/urzua/.github/actions/urzua-gate@c72d0082896e602699f0b4e2ade3c78e1e039551 # v0.4.15
+      # The v0.9.0 SHA is unknown until that tag is cut; it replaces the zeros.
+      - uses: urzuahq/platform/ci/actions/install-garita@0000000000000000000000000000000000000000 # v0.9.0
+      - uses: urzuahq/platform/ci/actions/install-urzua@0000000000000000000000000000000000000000 # v0.9.0
+      - uses: urzuahq/platform/ci/actions/records@0000000000000000000000000000000000000000 # v0.9.0
         with:
-          version: v0.4.15
           base-ref: ${{ steps.base.outputs.ref }}
 
   workflow-lint:

@@ -1,0 +1,52 @@
+name: records
+description: >-
+  The records gate (RFC-1 R10): garita runs the repository's urzua check over
+  every record and, with a base branch, over the change, with the pull
+  request's author and current approvers when asked. Needs garita and urzua on
+  PATH (the install-garita and install-urzua actions) and a full-history
+  checkout. The repository's .garita/config.yaml declares the check as
+  `native: urzua` with `on: [push, ci]`.
+
+inputs:
+  base-ref:
+    description: The base branch name. Empty on a push, which checks every record only.
+    required: false
+    default: ""
+  check:
+    description: The garita check that runs urzua.
+    required: false
+    default: records
+  actors:
+    description: >-
+      "true" writes the pull request's author and the logins whose approval is
+      current for its head commit, and garita passes the file to urzua as
+      --actors for diff.decider-required. Only for a repository that declares
+      `authority`; the job needs `pull-requests: read`. If the API cannot be
+      read no file is passed, and with `require_evidence: true` the rule fails
+      closed.
+    required: false
+    default: "false"
+  pr-number:
+    description: The pull request whose actors are written.
+    required: false
+    default: ${{ github.event.pull_request.number }}
+  github-token:
+    description: Token for reading the pull request and its reviews.
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: garita runs urzua
+      shell: bash
+      env:
+        RECORDS: ${{ github.action_path }}/../../scripts/records.sh
+        BASE_REF: ${{ inputs.base-ref }}
+        CHECK: ${{ inputs.check }}
+        ACTORS: ${{ inputs.actors }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        OUT: ${{ runner.temp }}/records
+      run: '"$RECORDS"'

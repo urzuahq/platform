@@ -9,6 +9,12 @@
 /ci/**/*secret*      @beauwilliams
 # Pushes to another repository with a write credential.
 /ci/actions/homebrew-bump/ @beauwilliams
+# The records gate, which ci.yml runs from the pull request's head.
+/ci/actions/install-garita/ @beauwilliams
+/ci/actions/install-urzua/  @beauwilliams
+/ci/actions/records/        @beauwilliams
+/ci/scripts/records.sh      @beauwilliams
+/ci/scripts/pr-actors.sh    @beauwilliams
 # garita also protects .tla and .qnt specs in any case; CODEOWNERS has no
 # character classes, so only these spellings are listed.
 *.tla                @beauwilliams

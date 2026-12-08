@@ -141,10 +141,17 @@ and 559; the live default-branch rulesets on urzua (named `release`) and on gari
 decision-agent-kit and this repository (each named `main`) match this, and only decision-agent-kit's
 and urzua's carry the bypass. *How:* **stated**; a repository setting the maintainer applies (§5).
 
-**R10. The records gate.** A repository with records runs `urzua-gate` from urzua, pinned by SHA,
-with `fetch-depth: 0`. *Evidence:* urzua ADR-71, MILE-180; used by all four repositories. *How:*
-**stated**. The action stays in urzua, where it is the product's adopter-facing unit; this repository
-states the rule and the pin policy (§3).
+**R10. The records gate.** A repository with records runs them through garita. Its
+`.garita/config.yaml` declares a check `records` with `native: urzua` and `on: [push, ci]`, and its
+CI checks out with `fetch-depth: 0` and calls garita through the `records` action, after
+`install-garita` and `install-urzua`. garita runs `urzua check` over every record and, on a pull
+request or merge-queue run, `urzua check --base origin/<base>` over the change, with the pull
+request's author and current approvers as `--actors` where the repository declares `authority`.
+Either run failing, or not running, fails the job. *Evidence:* urzua ADR-71, MILE-180; garita RFC-2
+§6 (urzua as a native check) and `garita run --actors`, both from garita `v0.4.0`; MILE-3. *How:*
+**shared** actions `install-garita`, `install-urzua` and `records`; the two install actions pin each
+release by version and checksum (R5). `urzua-gate` stays in urzua as the product's adopter-facing
+unit; no shared unit calls it.
 
 **R11. The agent CLI contract check** (**contract**). A tool vendors the kit's schemas at a release
 tag, checks them against `SHA256SUMS` and checks `SHA256SUMS` against the kit commit in `VERSION`, and
@@ -307,3 +314,4 @@ Each unit lands with its tests and is adopted by one project before the next sta
 > | 2026-11-28 | Build step 6's `changeset` is a composite action, not a reusable workflow. **Why:** an action finds its own script through `github.action_path`, so the logic has planted tests, and the caller's job keeps the name `changeset` that R1 exempts off pull requests. What a project must do is unchanged. The maintainer chose it. Their answer: "action" (status-page decision 89). | **structural** |
 > | 2026-11-29 | R11's *How* and build step 5 name the `agent-cli-contract` composite action, not a reusable workflow `agent-cli-contract.yml`. **Why:** the unit has been an action since `v0.4.0` (pull request #7, merged with the maintainer's approval), for the reason the 2026-11-25 `workflow-lint` row gives; the record now says what was built. What a project must do is unchanged. | **structural** |
 > | 2026-12-01 | R9 requires code-owner review, so a change to a guarded or protected path that `CODEOWNERS` assigns to the maintainer needs their approval, with stale approvals dismissed on push and last-push approval not required. A repository may give the organization-admin role a bypass in `pull_request` mode only, which never allows a direct push; decision-agent-kit and urzua do. R9's evidence names the live rulesets on all five repositories. §5's ruleset example sets the same values and keeps no bypass actor, which R9 still allows. **Why:** with 0 required approvals and no code-owner review, a pull request that changed a guarded or protected path could merge without the maintainer's approval. GitHub does not let an author approve their own pull request, so without the bypass the maintainer could not merge their own change to such a path. The maintainer approved both. Their answers: "amend it" (status-page decision 547) and "b: bypass for me" (status-page decision 559). The rulesets on all five repositories already carry the required settings, and decision-agent-kit's and urzua's carry the bypass, so no repository has to change. | **substantive** |
+> | 2026-12-08 | R10 names garita as the caller of the records gate: a repository declares urzua as the garita check `records` and calls garita through the `records` action, after `install-garita` (garita `v0.4.0`) and `install-urzua` (urzua `v0.4.20`, up from `v0.4.15`; garita passes `--actors` only to a urzua whose `describe` declares it, as from `v0.4.17`), in place of `urzua-gate`. The action keeps what `urzua-gate` did for this repository: the history check, both urzua runs, the actors file and the failing verdict. It drops the pull request comment and the inline annotations, since garita's JSON report in the job log is the verdict, and so needs `pull-requests: read`, not `write`. **Why:** MILE-3, from the org plan in which CI calls garita and garita runs urzua; garita `v0.4.0` ships urzua as a native check and forwards the actors file. The maintainer approved the plan on 2026-12-01, in their words as MILE-3 quotes them: "in terms of the plan, I think everything looks good ... Yeah, I'm happy with the direction of everything." They chose to wait for garita's native urzua check over wrapping urzua in a plain check. Their answer: "a: wait for native urzua" (status-page decision 967). An adopter adds the check to its `.garita/config.yaml` and swaps `urzua-gate` for the three actions when it bumps to the tag that carries them. | **substantive** |
