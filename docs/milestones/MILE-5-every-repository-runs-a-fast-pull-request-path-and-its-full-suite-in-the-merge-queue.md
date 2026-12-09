@@ -1,0 +1,32 @@
+---
+Stable-Id: 01M9DBR291KJ0ZJ98RXG727795
+Status: Planned
+Date: 2026-12-09
+Author: beauwilliams
+---
+# 5 — Every repository runs a fast pull-request path and its full suite in the merge queue
+
+
+RFC-1 (Accepted) R1, R2, R9, R12 and R13 as amended on 2026-12-09, and build step 12.
+
+## Outcome
+
+A pull request in urzua, garita, agent-cli-kit, decision-agent-kit, this repository and
+urzuahq.github.io runs a fast path: change detection, format, lint, repository checks, and build and
+tests for the touched packages. Merging puts it in GitHub's merge queue, which runs the full suite
+against `main` plus the queued pull requests, merging on green and ejecting on red. `main` runs the
+full suite again, and a nightly `full.yml` runs the extras. The one required check, `ci`, reports in
+both the pull request and the queue. macOS runs on `main`, nightly and at release, never in the queue.
+
+## Done means
+
+- Platform ships a `changes` action, a `mode` input on `rust.yml`, merge-group handling in the
+  `records` action, workflow-lint's amended R2 rules, a `full.yml` template and a `presubmit` script,
+  each with planted-violation tests. Evidence: the pull requests, with `make ci` green.
+- A platform tag carries them. Evidence: the tag.
+- This repository runs on them, and its `main` ruleset carries the merge queue with auto-merge on.
+  Evidence: a pull request merged through the queue.
+- garita, then urzua (by maintainer patch, RFC-1 §4.5), then agent-cli-kit, decision-agent-kit and
+  urzuahq.github.io do the same. Evidence: one pull request merged through each queue.
+- A status-page Merge card takes a pull request through a queue end to end. Evidence: the card and
+  the merged pull request.
