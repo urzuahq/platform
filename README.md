@@ -15,6 +15,7 @@ must do, what is shared from here, and how a project adopts it.
 | `ci/actions/agent-cli-contract` | action | Checks a tool against the agent CLI contract and its conformance runner (R11) |
 | `ci/actions/rust-tests` | action | A Rust workspace's nextest suite and doctests under the leak guard, one shard or all (R13, R14) |
 | `.github/workflows/rust.yml` | reusable workflow | A Rust workspace's lint, build and test jobs with a `shards` input, under one `result` job (R1, R13, R14) |
+| `.github/workflows/claude-review.yml` | reusable workflow | A pull-request review by Claude, posted as `claude[bot]` for orch's `claude` gates; needs the `CLAUDE_CODE_OAUTH_TOKEN` secret |
 | `ci/actions/install-knope`, `install-nextest`, `install-cargo-tools` | actions | Pinned, checksummed tool installers |
 | `ci/templates/default` | template | A caller `ci.yml` that uses the units above |
 
