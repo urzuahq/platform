@@ -1,8 +1,13 @@
 name: ci
 
+# A pull request runs the fast path, `make presubmit`: format, lint, drift and
+# the touched packages' tests over the change against origin/main. The merge
+# queue and main run `make ci`, every check that runs without the GitHub API
+# (urzuahq/platform RFC-1 R12, R13). Triggers and concurrency follow R2: no
+# workflow-level group, so one run never holds the ci job behind another.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened]
   merge_group:
   push:
     branches: [main]
@@ -10,21 +15,52 @@ on:
 permissions:
   contents: read
 
-# Only a new commit cancels a run (urzuahq/platform RFC-1 R2).
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
-
 jobs:
-  checks:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.changes.outputs.full }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The v0.11.0 SHA is unknown until that tag is cut; it replaces the zeros.
+      - id: changes
+        uses: urzuahq/platform/ci/actions/changes@0000000000000000000000000000000000000000 # v0.11.0
+
+  presubmit:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.event.pull_request.number || github.sha }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: make presubmit
+
+  # Queue-only: on a pull request it runs only when the change falls back to full.
+  full-suite:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.event.pull_request.number || github.sha }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: make ci
 
+  # In the merge queue the records action checks every record only; the
+  # approval rule over the change is judged on the pull request.
   records:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -35,20 +71,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # A merge-queue event carries no github.base_ref; without its own base
-      # the gate skips the diff rules, drift included, for the queued commit.
-      - name: resolve the base branch for the diff rules
-        id: base
-        env:
-          PR_BASE: ${{ github.base_ref }}
-          QUEUE_BASE: ${{ github.event.merge_group.base_ref }}
-        run: echo "ref=${PR_BASE:-${QUEUE_BASE#refs/heads/}}" >> "$GITHUB_OUTPUT"
-      # The v0.9.0 SHA is unknown until that tag is cut; it replaces the zeros.
-      - uses: urzuahq/platform/ci/actions/install-garita@264b1cd2d4fe3a7331aeb436b182d0043e299ecb # v0.10.1
-      - uses: urzuahq/platform/ci/actions/install-urzua@264b1cd2d4fe3a7331aeb436b182d0043e299ecb # v0.10.1
-      - uses: urzuahq/platform/ci/actions/records@264b1cd2d4fe3a7331aeb436b182d0043e299ecb # v0.10.1
+      - uses: urzuahq/platform/ci/actions/install-garita@0000000000000000000000000000000000000000 # v0.11.0
+      - uses: urzuahq/platform/ci/actions/install-urzua@0000000000000000000000000000000000000000 # v0.11.0
+      - uses: urzuahq/platform/ci/actions/records@0000000000000000000000000000000000000000 # v0.11.0
         with:
-          base-ref: ${{ steps.base.outputs.ref }}
+          base-ref: ${{ github.base_ref }}
 
   workflow-lint:
     runs-on: ubuntu-latest
@@ -57,7 +84,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: urzuahq/platform/ci/actions/workflow-lint@21886db0427ea52c580734377df87e3ee8f5cb36 # v0.6.0
+      - uses: urzuahq/platform/ci/actions/workflow-lint@0000000000000000000000000000000000000000 # v0.11.0
 
   changeset:
     if: github.event_name == 'pull_request'
@@ -71,18 +98,19 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: urzuahq/platform/ci/actions/changeset@21886db0427ea52c580734377df87e3ee8f5cb36 # v0.6.0
+      - uses: urzuahq/platform/ci/actions/changeset@0000000000000000000000000000000000000000 # v0.11.0
 
-  # The one required check: fails on any failed, cancelled or skipped job,
-  # except changeset, which runs on pull requests only (RFC-1 R1).
+  # The one required check: fails on any failed, cancelled or skipped job
+  # except the queue-only jobs on a pull request, and the pull-request-only
+  # jobs off one (RFC-1 R1).
   ci:
     name: ci
-    needs: [checks, records, workflow-lint, changeset]
+    needs: [changes, presubmit, full-suite, records, workflow-lint, changeset]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: urzuahq/platform/ci/actions/ci-gate@21886db0427ea52c580734377df87e3ee8f5cb36 # v0.6.0
+      - uses: urzuahq/platform/ci/actions/ci-gate@0000000000000000000000000000000000000000 # v0.11.0
         with:
           needs: ${{ toJSON(needs) }}
-          allow-skipped: changeset
+          allow-skipped: ${{ github.event_name == 'pull_request' && 'full-suite' || 'presubmit,changeset' }}

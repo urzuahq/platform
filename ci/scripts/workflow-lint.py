@@ -25,12 +25,14 @@ import yaml
 
 RULES = {
     "R1.gate-job": ("ci", "the last job is ci, with if: always(), and needs every other job"),
-    "R2.pull-request-types": ("ci", "pull_request runs on opened, synchronize, reopened, labeled and unlabeled only"),
+    "R2.pull-request-types": ("ci", "pull_request runs on opened, synchronize and reopened only"),
     "R2.merge-group": ("ci", "merge_group is a trigger"),
     "R2.push-branches": ("ci", "push is limited to the default branch"),
     "R2.no-dispatch": ("ci", "workflow_dispatch is not a trigger"),
     "R2.no-filter": ("ci", "pull_request and merge_group have no branches or paths filter"),
-    "R2.concurrency": ("ci", "the concurrency group and cancel-in-progress are RFC-1 R2's expressions"),
+    "R2.workflow-concurrency": ("ci", "no workflow-level concurrency"),
+    "R2.job-concurrency": ("ci", "a job's concurrency group names strategy.job-index or matrix. and github.sha, "
+                           "cancels on pull_request only, and the ci job sets none"),
     "R4.permissions": ("all", "top-level permissions exist and grant no write"),
     "R4.timeout": ("all", "every job sets timeout-minutes"),
     "R4.secrets-inherit": ("all", "no job passes secrets: inherit"),
@@ -38,16 +40,13 @@ RULES = {
     "R4.expression-in-run": ("all", "run: scripts reach event data through env:, not ${{ }}"),
     "R5.pin": ("all", "every uses: is a 40-hex commit SHA or an image digest, with a # <version> comment"),
 }
-PR_TYPES = {"opened", "synchronize", "reopened", "labeled", "unlabeled"}
+PR_TYPES = {"opened", "synchronize", "reopened"}
 FILTER_KEYS = ("branches", "branches-ignore", "paths", "paths-ignore")
 SAFE_REFS = {
     "github.repository", "github.sha", "github.run_id", "github.workspace",
     "runner.temp", "runner.os", "runner.arch",
 }
-CONCURRENCY_GROUP = "ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}"
-CONCURRENCY_CANCEL = (
-    "${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"
-)
+JOB_CANCEL = ("${{ github.event_name == 'pull_request' }}", "false", "${{ false }}")
 EXPR = re.compile(r"\$\{\{(.*?)\}\}", re.S)
 SHA_PIN = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 DIGEST_PIN = re.compile(r"^docker://\S+@sha256:[0-9a-f]{64}$")
@@ -140,18 +139,30 @@ class Linter:
         self.lint_gate()
 
     def lint_concurrency(self):
-        k, conc = get(self.root, "concurrency")
-        if k is None:
-            self.add(1, "R2.concurrency", "workflow-level concurrency is required")
-            return
-        _, group = get(conc, "group")
-        _, cancel = get(conc, "cancel-in-progress")
-        if scalar(group) is None or norm(scalar(group)) != CONCURRENCY_GROUP:
-            self.add(line_of(group or k), "R2.concurrency",
-                     f"concurrency.group must be {CONCURRENCY_GROUP}")
-        if scalar(cancel) is None or norm(scalar(cancel)) != CONCURRENCY_CANCEL:
-            self.add(line_of(cancel or k), "R2.concurrency",
-                     f"concurrency.cancel-in-progress must be {CONCURRENCY_CANCEL}")
+        k, _ = get(self.root, "concurrency")
+        if k is not None:
+            self.add(line_of(k), "R2.workflow-concurrency",
+                     "workflow-level concurrency must not be set; a job may set its own")
+        _, jobs = get(self.root, "jobs")
+        for job_id, _, job in items(jobs):
+            k, conc = get(job, "concurrency")
+            if k is None:
+                continue
+            if job_id == "ci":
+                self.add(line_of(k), "R2.job-concurrency", "the ci job must not set concurrency")
+                continue
+            group, cancel = (conc, None) if isinstance(conc, yaml.ScalarNode) else (
+                get(conc, "group")[1], get(conc, "cancel-in-progress")[1])
+            text = norm(scalar(group) or "")
+            exprs = " ".join(m.group(1) for m in EXPR.finditer(text))
+            if not re.search(r"\bstrategy\.job-index\b|\bmatrix\.", exprs) or not re.search(
+                    r"\bgithub\.sha\b", exprs):
+                self.add(line_of(group or k), "R2.job-concurrency",
+                         f"job {job_id}'s concurrency group must name strategy.job-index (or matrix.) "
+                         "and github.sha, so shards and commits never share a group")
+            if cancel is not None and norm(scalar(cancel) or "") not in JOB_CANCEL:
+                self.add(line_of(cancel), "R2.job-concurrency",
+                         f"job {job_id}'s cancel-in-progress must be {JOB_CANCEL[0]}")
 
     def lint_gate(self):
         jk, jobs = get(self.root, "jobs")
