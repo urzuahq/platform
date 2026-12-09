@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Checks .github/workflows/rust.yml against RFC-1 R14, R13, R1 and §3: every
-# Rust profile command runs, rust-cache saves only on main, this repository's
-# actions are referenced by full path at one SHA, a shards input exists, and
-# the result job needs every other job. Then the same check over scratch
+# Checks .github/workflows/rust.yml against RFC-1 R14, R13, R2, R1 and §3:
+# every Rust profile command runs, rust-cache saves only on main, this
+# repository's actions are referenced by full path at one SHA, shards, mode and
+# packages inputs exist, the fast mode narrows the tests, every job but result
+# sets its own concurrency group, and the result job needs every other job. Then the same check over scratch
 # copies with a planted violation, so a check that always passes fails here.
 # PYTHON must be an interpreter with PyYAML installed.
 set -uo pipefail
@@ -64,6 +65,12 @@ else:
     part = "".join(str(w.get("partition", "")).split())
     if "format('{0}/{1}',matrix.shard,inputs.shards)" not in part:
         problems.append(f"rust-tests partition is {part!r}, not shard/shards")
+    if not part.startswith("${{inputs.mode=='full'&&"):
+        problems.append("rust-tests partitions in fast mode")
+    if w.get("doctests") != "${{ inputs.mode == 'full' }}":
+        problems.append("rust-tests runs doctests in fast mode")
+    if w.get("filter") != "${{ needs.shards.outputs.filter }}":
+        problems.append("rust-tests filter does not come from the shards job")
 
 caches = [s for s in steps if str(s.get("uses", "")).startswith("Swatinem/rust-cache@")]
 if not caches:
@@ -91,11 +98,45 @@ on = doc.get("on", doc.get(True)) or {}
 inputs = ((on.get("workflow_call") or {}).get("inputs")) or {}
 if "shards" not in inputs:
     problems.append("no shards input")
+for name, default in (("mode", "full"), ("packages", "")):
+    got = inputs.get(name)
+    if got is None:
+        problems.append(f"no {name} input")
+    elif got.get("default") != default or got.get("type") != "string":
+        problems.append(f"the {name} input is not a string defaulting to {default!r}")
+
+group_parts = ("strategy.job-index", "github.sha", "inputs.working-directory")
+pr_cancel = "${{ github.event_name == 'pull_request' }}"
+for name, job in jobs.items():
+    conc = job.get("concurrency")
+    if name == "result":
+        if conc is not None:
+            problems.append("the result job sets concurrency")
+        continue
+    if not isinstance(conc, dict):
+        problems.append(f"the {name} job sets no concurrency group")
+        continue
+    group = " ".join(str(conc.get("group", "")).split())
+    missing = [p for p in group_parts if p not in group]
+    if missing:
+        problems.append(f"the {name} job's concurrency group lacks " + ", ".join(missing))
+    if " ".join(str(conc.get("cancel-in-progress", "")).split()) != pr_cancel:
+        problems.append(f"the {name} job's cancel-in-progress is not {pr_cancel}")
+
+test_job = jobs.get("test") or {}
+if " ".join(str(test_job.get("if", "")).split()) != "needs.shards.outputs.run == 'true'":
+    problems.append("the test job does not skip when the fast mode has no packages")
+matrix = (test_job.get("strategy") or {}).get("matrix") or {}
+if matrix.get("os") != "${{ fromJSON(needs.shards.outputs.os) }}":
+    problems.append("the test matrix's os does not come from the shards job")
 
 shards_env = {k: v for st in (jobs.get("shards") or {}).get("steps") or []
               for k, v in (st.get("env") or {}).items()}
 if shards_env.get("OS") != "${{ inputs.os }}":
     problems.append("the shards job does not check the os input")
+for var, inp in (("MODE", "mode"), ("PACKAGES", "packages"), ("FILTER", "filter")):
+    if shards_env.get(var) != "${{ inputs.%s }}" % inp:
+        problems.append(f"the shards job does not read the {inp} input")
 
 names = [str(st.get("name", st.get("uses", ""))) for st in test_steps]
 def pos(pred):
@@ -132,9 +173,13 @@ else:
         problems.append("the result job does not need " + ", ".join(missing))
     if " ".join(str(result.get("if", "")).split()) not in ("always()", "${{ always() }}"):
         problems.append("the result job lacks if: always()")
-    if not any(str(s.get("uses", "")).split("@")[0].endswith("/ci/actions/ci-gate")
-               for s in result.get("steps") or []):
+    gates = [s for s in result.get("steps") or []
+             if str(s.get("uses", "")).split("@")[0].endswith("/ci/actions/ci-gate")]
+    if not gates:
         problems.append("the result job does not run ci-gate")
+    elif ((gates[0].get("with") or {}).get("allow-skipped")
+          != "${{ inputs.mode == 'fast' && 'test' || '' }}"):
+        problems.append("the result job allows a skipped test outside fast mode")
 
 for p in problems:
     print(p)
@@ -201,6 +246,24 @@ plant "actions/cache in place of restore" 'saves on every ref' 's|actions/cache/
 plant "a cache key without the image" 'name the runner image' 's|ImageOS|IMAGE|g'
 plant "a cache save on every ref" 'not main-only' "s#&& github.ref == 'refs/heads/main' ##"
 plant "no shards input" 'no shards input' 's|^      shards:$|      partitions:|'
+plant "no mode input" 'no mode input' 's|^      mode:$|      lane:|'
+plant "mode defaulting to fast" 'mode input is not a string' '/^      mode:$/,/default:/s|default: full|default: fast|'
+plant "no packages input" 'no packages input' 's|^      packages:$|      crates:|'
+plant "the test job without concurrency" 'test job sets no concurrency' \
+  '/^  test:$/,/^  result:$/{/^    concurrency:$/,/cancel-in-progress:/d}'
+plant "a group without the job index" 'lacks strategy.job-index' '0,/-.{{ strategy.job-index }}/s///'
+plant "a group without the commit" 'lacks github.sha' '0,/ || github.sha }}/s// }}/'
+plant "a group without the workspace" 'lacks inputs.working-directory' '0,/-.{{ inputs.working-directory }}-/s//-/'
+plant "cancel-in-progress on every event" "cancel-in-progress is not" '0,/cancel-in-progress: .*/s||cancel-in-progress: true|'
+plant "concurrency on result" 'result job sets concurrency' \
+  '/^  result:$/a\    concurrency:\n      group: x'
+plant "doctests in fast mode" 'doctests in fast mode' "s|doctests: \${{ inputs.mode == 'full' }}|doctests: true|"
+plant "partition in fast mode" 'partitions in fast mode' "s|partition: \${{ inputs.mode == 'full' \&\& |partition: \${{ |"
+plant "the caller's filter alone" 'filter does not come' 's|needs.shards.outputs.filter }}|inputs.filter }}|'
+plant "the test matrix over every os" 'os does not come' 's|fromJSON(needs.shards.outputs.os)|fromJSON(inputs.os)|'
+plant "the test job running with no packages" 'skip when the fast mode' "/^    if: needs.shards.outputs.run == 'true'\$/d"
+plant "the shards job not reading packages" 'read the packages input' '/^          PACKAGES: /d'
+plant "a skipped test allowed in full mode" 'skipped test outside fast mode' "s|allow-skipped: .*|allow-skipped: test|"
 plant "result missing a job in needs" 'does not need build' 's|needs: \[lint, build, shards, test\]|needs: [lint, shards, test]|'
 plant "result without if: always()" 'if: always()' "/^  result:\$/,\$s|if: always()|if: success()|"
 plant "result without ci-gate" 'ci-gate' 's|ci/actions/ci-gate@|ci/actions/other-gate@|'
@@ -216,6 +279,54 @@ for st in doc["jobs"]["test"]["steps"]:
 }
 step_body test-env > "$tmp/test-env.sh"
 step_body tools > "$tmp/tools.sh"
+"$py" -I -c '
+import sys, yaml
+doc = yaml.safe_load(open(sys.argv[1]))
+print(next(st["run"] for st in doc["jobs"]["shards"]["steps"] if st.get("id") == "list"))
+' "$wf" > "$tmp/list.sh"
+
+shards_out() { # key: one output of the last shards run, heredoc values included
+  awk -v k="$1" '
+    d != "" { if ($0 == d) exit; print; next }
+    index($0, k "<<") == 1 { d = substr($0, length(k) + 3); next }
+    index($0, k "=") == 1 { print substr($0, length(k) + 2); exit }' "$tmp/out"
+}
+shards_case() { # want-exit description want-list want-os want-filter want-run, then VAR=value...
+  local want="$1" desc="$2" list="$3" os="$4" filter="$5" run="$6" got have
+  shift 6
+  : > "$tmp/out"
+  env SHARDS=3 OS='["ubuntu-latest","macos-latest"]' MODE=full PACKAGES= FILTER= "$@" \
+    GITHUB_OUTPUT="$tmp/out" bash "$tmp/list.sh" > "$tmp/stdout" 2>&1; got=$?
+  if [ "$got" -ne "$want" ]; then
+    echo "  FAIL  $desc (want exit $want, got $got)"; sed 's/^/          /' "$tmp/stdout"; fail=1; return
+  fi
+  if [ "$want" -ne 0 ]; then
+    if grep -q '^::error::' "$tmp/stdout"; then echo "  ok    $desc"; else echo "  FAIL  $desc (no ::error:: refusal)"; fail=1; fi
+    return
+  fi
+  have="$(shards_out list) $(shards_out os) [$(shards_out filter)] $(shards_out run)"
+  if [ "$have" != "$list $os [$filter] $run" ]; then
+    echo "  FAIL  $desc (want $list $os [$filter] $run, got $have)"; fail=1
+  else
+    echo "  ok    $desc"
+  fi
+}
+shards_case 0 "full mode keeps every os, shard and the caller's filter" \
+  '[1,2,3]' '["ubuntu-latest","macos-latest"]' 'test(x)' true FILTER='test(x)' PACKAGES=a
+shards_case 0 "fast mode runs ubuntu, one shard, over the packages' dependents" \
+  '[1]' '["ubuntu-latest"]' '(rdeps(=a) | rdeps(=b-c))' true MODE=fast PACKAGES='a b-c'
+shards_case 0 "fast mode keeps the caller's filter" \
+  '[1]' '["ubuntu-latest"]' '(test(x)) & (rdeps(=a))' true MODE=fast PACKAGES=a FILTER='test(x)'
+shards_case 0 "fast mode with only macOS runs on ubuntu-latest" \
+  '[1]' '["ubuntu-latest"]' '(rdeps(=a))' true MODE=fast PACKAGES=a OS='["macos-latest"]'
+shards_case 0 "fast mode keeps every ubuntu entry" \
+  '[1]' '["ubuntu-latest","ubuntu-24.04"]' '(rdeps(=a))' true MODE=fast PACKAGES=a OS='["ubuntu-latest","macos-14","ubuntu-24.04"]'
+shards_case 0 "fast mode with no packages runs no tests" '[1]' '["ubuntu-latest"]' '' false MODE=fast
+for bad in 'a;b' 'rdeps(x)' 'a|b' '"a"' 'a)'; do
+  shards_case 1 "packages refuses '$bad'" '' '' '' '' MODE=fast PACKAGES="$bad"
+done
+shards_case 1 "an unknown mode is refused" '' '' '' '' MODE=quick
+shards_case 1 "fast mode still checks the os input" '' '' '' '' MODE=fast PACKAGES=a OS='["windows-latest"]'
 
 run_step() { # want-exit description script VAR value
   local want="$1" desc="$2" script="$3" got
