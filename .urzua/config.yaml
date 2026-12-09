@@ -28,7 +28,14 @@ record_types:
     required_fields: [Stable-Id, Status, Date, Author]
     header_shape: yaml-frontmatter
     prefix: MILE
-    known_fields: [Realized-by]
+    known_fields: [Realized-by, Depends-on, Blocks, Target, Estimate, Priority]
+    pointer_fields: [Depends-on, Blocks]
+    narrative_fields: []
+    schedule:
+      target: Target
+      estimate: Estimate
+      priority: Priority
+      priority_order: [P0, P1, P2, P3]
     statuses:
       values: [Planned, InProgress, Done, WontDo, Paused]
       initial: [Planned]
@@ -101,5 +108,15 @@ authority:
     # created; the rfc gate above holds every acceptance.
     - paths: [".github", ".garita", ".orch", ".urzua", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**", "ci/actions/homebrew-bump/**", "ci/actions/install-garita/**", "ci/actions/install-urzua/**", "ci/actions/records/**", "ci/scripts/records.sh", "ci/scripts/pr-actors.sh"]
       by: maintainers
+relation_pairs:
+  - name: sequencing
+    forward: Depends-on
+    inverse: Blocks
+    reciprocity: none
+    cross_type: true
+    acyclic: true
+roadmap:
+  pairs: [sequencing]
+  work_types: [milestone]
 harness:
   outside_writes: shared
