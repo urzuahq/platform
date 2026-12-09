@@ -64,23 +64,31 @@ Evidence cites urzua records as `urzua ADR-n` / `urzua BUG-n` and garita's as `g
 
 **R1. One required check, named `ci`, that fails closed.** The last job of `ci.yml` is `ci`. It needs
 every other job and fails unless each succeeded: a failure, a cancellation, a skip and a missing result
-are all red, except a job declared skippable off pull requests (`changeset`). Branch protection requires
-`ci` and nothing else. *Evidence:* urzua ADR-98, urzua ADR-95 §4, garita RFC-4 §1, `ci-gate.sh` in
+are all red, except a job declared skippable off pull requests (`changeset`). A job that runs only in
+the merge queue or on `main` is declared skippable on `pull_request` events only, so the same `ci`
+reports the fast set on a pull request and the full set in the merge queue. Branch protection requires
+`ci` and nothing else, and no queue-only job is ever a required check: the status page reads checks
+only from the pull request, where such a check never reports. *Evidence:* urzua ADR-98, urzua ADR-95 §4, garita RFC-4 §1, `ci-gate.sh` in
 both. *How:* **shared** action `ci-gate`. The job itself stays in the caller: a job that calls a
 reusable workflow reports as `<caller job> / <called job>`, so a reusable `ci` would rename the
 required check.
 
 **R2. Triggers and concurrency.** `ci.yml` runs on `pull_request` with types
-`[opened, synchronize, reopened, labeled, unlabeled]`, `merge_group`, and `push` with
-`branches: [main]`. No `workflow_dispatch`, no `edited`, and no `branches:` or `paths:` filter on
-`pull_request` or `merge_group`. Concurrency group
-`ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}` with
-`cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}`.
-A push to `main` takes its commit SHA as its group, so every commit on `main` gets its own run: GitHub
-keeps one pending run per group and cancels the pending run it replaces, whatever
-`cancel-in-progress` says, so a shared `main` group skips commits merged in quick succession.
-*Evidence:* urzua BUG-222, BUG-223, BUG-15 (label events), garita RFC-4 §1; urzua `ci.yml` header on
-why a filtered required check deadlocks a merge. *How:* **stated** (triggers and concurrency belong to
+`[opened, synchronize, reopened]`, `merge_group`, and `push` with `branches: [main]`. No
+`workflow_dispatch`, no `edited`, no label types, and no `branches:` or `paths:` filter on
+`pull_request` or `merge_group`. No workflow-level concurrency. A job may set its own group,
+`${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.event.pull_request.number || github.sha }}`,
+with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`; the `ci` job sets none. The
+matrix index keeps shards of one job from cancelling each other, and the commit SHA gives every push to
+`main` and every merge-group entry its own run: GitHub keeps one pending run per group and cancels the
+pending run it replaces, so a shared group skips commits merged in quick succession, and a group shared
+by a whole workflow can hold the gate job behind another run. A manual or scheduled full run lives in
+`full.yml` (`workflow_dispatch` and `schedule`), whose aggregate job is named `full`, so it never
+satisfies `ci`. No label decides which jobs run, since a merge-group run carries none. A check may read
+a label live from the API to change its own verdict (the `no-changeset` opt-out); the label takes
+effect on the next run, which a push or a re-run starts. *Evidence:* urzua BUG-222, BUG-223, garita
+RFC-4 §1; urzua `ci.yml` header on why a filtered required check deadlocks a merge; status-page
+decisions 1902 and 1906. *How:* **stated** (triggers and concurrency belong to
 the calling workflow), and checked by the **shared** `workflow-lint` action.
 
 **R3. One definition of the checks, run by CI and by the release.** A project's checks live in a
@@ -139,8 +147,12 @@ Anything holding an organization-admin account can therefore merge without revie
 maintainer accepted. A repository whose release workflow pushes a `release` branch protects it with a
 ruleset that blocks its creation, update, deletion and force pushes, with the release App as the only
 bypass actor (mode `always`), so only that App writes it. A tag ruleset on `v*` may block update and
-deletion but never creation, which `publish-release` needs to push its tag. *Evidence:* urzua ADR-95
-§4; status-page decisions 547, 559, 1612 and 1873; the live default-branch rulesets on urzua (named
+deletion but never creation, which `publish-release` needs to push its tag. The default-branch ruleset
+also carries GitHub's merge queue: squash merges, `HEADGREEN` grouping, one entry built at a time, up
+to five merged at once after a five-minute minimum wait, and a sixty-minute check timeout. Auto-merge
+is on, so an approved pull request joins the queue once its fast path is green. The organization-admin
+bypass merges without the queue, and the full suite then first runs on `main`. *Evidence:* urzua
+ADR-95 §4; status-page decisions 547, 559, 1612, 1873, 1902 and 1905; the live default-branch rulesets on urzua (named
 `release`) and on garita, agent-cli-kit, decision-agent-kit, urzuahq.github.io and this repository
 (each named `main`) all carry the bypass, and garita's and urzua's `release branch` rulesets name the
 urzua-release App. *How:* **stated**; a repository setting the maintainer applies (§5).
@@ -165,14 +177,28 @@ agent-cli-kit README ("In CI, it must also match the release it claims to be") a
 supplies its binary build and the fixture setup the runner needs.
 
 **R12. Local checks mirror CI; CI is the guarantee.** `make ci` runs every check that can run without
-the GitHub API. Hooks are versioned and wired by a make target; a hook that cannot run says so and
-never reads as a pass. *Evidence:* urzua ADR-71 and `.git-hooks/`, garita `Makefile` (`ci` is the
+the GitHub API. `make presubmit` runs the fast path over the files changed against `origin/main`:
+format, lint, generated-file drift and the touched packages' tests; each repository's agent
+instructions name it, and agents run it before they push. Hooks are versioned and wired by a make
+target; a hook that cannot run says so and never reads as a pass. *Evidence:* urzua ADR-71 and `.git-hooks/`, garita `Makefile` (`ci` is the
 default target), decision-agent-kit RFC-2 ("Every task runs through `make`"). *How:* **stated**.
 
 **R13. Tests are split by wall-clock, not by habit.** One test job until it is the slowest part of
 `ci` by a clear margin; then shard it and aggregate under R1. *Evidence:* urzua ADR-98 (sharded after
 a 15-minute job kept timing out), garita RFC-4 §2 (one job while the suite runs in seconds). *How:*
 **shared** as a `shards` input on the Rust workflow.
+
+Tests also split by lane. A pull request runs the fast set: change detection, format, lint, the
+repository's own checks, and build and tests for the packages a change touches, falling back to
+everything when it touches `Cargo.lock`, the toolchain, CI files, shared configuration, test
+harnesses, schemas or a shared package, deletes a file, or changes more than thirty files. The merge
+queue and `main` run everything except macOS. macOS runs on `main`, nightly and at release only,
+since a runner shortage cancels the job and in a queue every cancellation ejects the pull request.
+The nightly `full.yml` also runs checks that fail on the world rather than the change, such as
+dependency advisories. Caches are saved only on `main`; pull-request and queue runs restore them and
+never save. A flaky test is never retried: it is fixed or removed once it is shown to fail when run
+alone. *Evidence:* status-page decisions 1902, 1903, 1904 and 1908. *How:* **shared** as the `changes`
+action and a `mode` input on `rust.yml`.
 
 **R14. Language profiles.** The standard assumes `make`, not a language.
 
@@ -230,8 +256,12 @@ gh api -X POST repos/urzuahq/platform/rulesets --input - <<'EOF'
    "dismiss_stale_reviews_on_push":true,"require_code_owner_review":true,
    "require_last_push_approval":false,"required_review_thread_resolution":false}},
   {"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,
-   "required_status_checks":[{"context":"ci","integration_id":15368}]}}]}
+   "required_status_checks":[{"context":"ci","integration_id":15368}]}},
+  {"type":"merge_queue","parameters":{"merge_method":"SQUASH","grouping_strategy":"HEADGREEN",
+   "max_entries_to_build":1,"min_entries_to_merge":1,"max_entries_to_merge":5,
+   "min_entries_to_merge_wait_minutes":5,"check_response_timeout_minutes":60}}]}
 EOF
+gh api -X PATCH repos/urzuahq/platform -F allow_auto_merge=true
 gh api -X POST repos/urzuahq/platform/rulesets --input - <<'EOF'
 {"name":"version tags","target":"tag","enforcement":"active","bypass_actors":[],
  "conditions":{"ref_name":{"include":["refs/tags/v*"],"exclude":[]}},
@@ -284,6 +314,7 @@ Each unit lands with its tests and is adopted by one project before the next sta
 | 9 | `prepare-release.yml` | reusable workflow, App secrets | garita | high: line-by-line review |
 | 10 | `publish-release.yml` (verify, tag, build, attest, upload, assert) | reusable workflow, write tokens | garita, then urzua by hand patch | high: line-by-line review |
 | 11 | a shared `install.sh` for released binaries | script | garita | medium |
+| 12 | the merge-queue lanes: `changes`, a `mode` input on `rust.yml`, merge-group `records`, amended R2 lint, and `full.yml` and `presubmit` in the template | action, workflow | this repository, then garita, urzua by hand patch, and the rest | medium |
 
 ## Open questions
 
@@ -321,3 +352,4 @@ Each unit lands with its tests and is adopted by one project before the next sta
 > | 2026-12-01 | R9 requires code-owner review, so a change to a guarded or protected path that `CODEOWNERS` assigns to the maintainer needs their approval, with stale approvals dismissed on push and last-push approval not required. A repository may give the organization-admin role a bypass in `pull_request` mode only, which never allows a direct push; decision-agent-kit and urzua do. R9's evidence names the live rulesets on all five repositories. §5's ruleset example sets the same values and keeps no bypass actor, which R9 still allows. **Why:** with 0 required approvals and no code-owner review, a pull request that changed a guarded or protected path could merge without the maintainer's approval. GitHub does not let an author approve their own pull request, so without the bypass the maintainer could not merge their own change to such a path. The maintainer approved both. Their answers: "amend it" (status-page decision 547) and "b: bypass for me" (status-page decision 559). The rulesets on all five repositories already carry the required settings, and decision-agent-kit's and urzua's carry the bypass, so no repository has to change. | **substantive** |
 > | 2026-12-08 | R10 names garita as the caller of the records gate: a repository declares urzua as the garita check `records` and calls garita through the `records` action, after `install-garita` (garita `v0.4.0`) and `install-urzua` (urzua `v0.4.20`, up from `v0.4.15`; garita passes `--actors` only to a urzua whose `describe` declares it, as from `v0.4.17`), in place of `urzua-gate`. The action keeps what `urzua-gate` did for this repository: the history check, both urzua runs, the actors file and the failing verdict. It drops the pull request comment and the inline annotations, since garita's JSON report in the job log is the verdict, and so needs `pull-requests: read`, not `write`. **Why:** MILE-3, from the org plan in which CI calls garita and garita runs urzua; garita `v0.4.0` ships urzua as a native check and forwards the actors file. The maintainer approved the plan on 2026-12-01, in their words as MILE-3 quotes them: "in terms of the plan, I think everything looks good ... Yeah, I'm happy with the direction of everything." They chose to wait for garita's native urzua check over wrapping urzua in a plain check. Their answer: "a: wait for native urzua" (status-page decision 967). An adopter adds the check to its `.garita/config.yaml` and swaps `urzua-gate` for the three actions when it bumps to the tag that carries them. | **substantive** |
 > | 2026-12-09 | R9: every repository's default-branch ruleset carries the organization-admin bypass in `pull_request` mode, and §5's example sets it; a repository whose release workflow pushes a `release` branch protects it with a ruleset only the release App bypasses. **Why:** the maintainer asked for the bypass on every repository and accepted that anything holding an organization-admin account can merge without review (status-page decision 1873, and their words: "Orgadmin merge bypass actually enable for all repos", "I accept risk"). It was added to garita's, agent-cli-kit's, decision-agent-kit's, urzuahq.github.io's and this repository's `main` rulesets, as urzua's already had it. The `release branch` rulesets on garita and urzua came with decision 1612, and R9 still said no rule applied to that branch. | **substantive** |
+> | 2026-12-09 | R1, R2, R9, R12 and R13 move CI to a fast pull-request path with the full suite in GitHub's merge queue. R1: queue-only jobs are skippable on pull requests, and no queue-only job is a required check. R2: no label triggers, per-job concurrency only, and `full.yml` for manual and nightly runs. R9: the merge queue's settings and auto-merge, with §5's example to match. R12: `make presubmit`. R13: the lanes, including macOS off the queue, `main`-only caches and no retries. Build step 12 adds the shared units. **Why:** the maintainer chose the model and its settings: "a: adopt, amend RFC-1 as planned" (decision 1902), macOS "on main, nightly and at release only, not in the queue" (1903), the approval rule judged "on the PR only; the queue checks every record" (1904), queue settings "as proposed" (1905), the agents App may re-run jobs (1906), and the queue in every repository (1908). | **substantive** |
