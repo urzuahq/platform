@@ -11,7 +11,7 @@ RFC-1 (Accepted) R1, R2, R9, R12 and R13 as amended on 2026-12-09, and build ste
 
 ## Outcome
 
-A pull request in urzua, garita, agent-cli-kit, decision-agent-kit, this repository and
+A pull request in urzua, garita, agent-cli-kit, decision-agent-kit, podio, this repository and
 urzuahq.github.io runs a fast path: change detection, format, lint, repository checks, and build and
 tests for the touched packages. Merging puts it in GitHub's merge queue, which runs the full suite
 against `main` plus the queued pull requests, merging on green and ejecting on red. `main` runs the
@@ -26,7 +26,7 @@ both the pull request and the queue. macOS runs on `main`, nightly and at releas
 - A platform tag carries them. Evidence: the tag.
 - This repository runs on them, and its `main` ruleset carries the merge queue with auto-merge on.
   Evidence: a pull request merged through the queue.
-- garita, then urzua (by maintainer patch, RFC-1 §4.5), then agent-cli-kit, decision-agent-kit and
+- garita, then urzua (by maintainer patch, RFC-1 §4.5), then agent-cli-kit, decision-agent-kit, podio and
   urzuahq.github.io do the same. Evidence: one pull request merged through each queue.
 - A status-page Merge card takes a pull request through a queue end to end. Evidence: the card and
   the merged pull request.
