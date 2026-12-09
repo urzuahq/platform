@@ -1,0 +1,35 @@
+name: full
+
+# The full suite on demand and nightly (urzuahq/platform RFC-1 R2, R13). Checks
+# that fail on the world rather than the change, such as dependency advisories,
+# belong here. Its aggregate job is `full`, never `ci`, so it never satisfies
+# the required check.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  full-suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make ci
+
+  full:
+    name: full
+    needs: [full-suite]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      # The v0.11.0 SHA is unknown until that tag is cut; it replaces the zeros.
+      - uses: urzuahq/platform/ci/actions/ci-gate@0000000000000000000000000000000000000000 # v0.11.0
+        with:
+          needs: ${{ toJSON(needs) }}

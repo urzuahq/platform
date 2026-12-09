@@ -43,19 +43,22 @@ violates() { # rule-id fixture [lint args...]: exit 1, and only that rule fires
 }
 
 expect 0 "a clean ci workflow" --ci-workflow "$fx/clean.yml" "$fx/clean.yml"
-expect 0 "exemptions: reusable-workflow job, checkout with token or contents: write, allowlisted expressions, local action" \
+expect 0 "exemptions: reusable-workflow job, checkout with token or contents: write, allowlisted expressions, local action, matrix and scalar job concurrency" \
   --ci-workflow "$fx/exempt.yml" "$fx/exempt.yml"
 
 violates R2.pull-request-types r2-pull-request-types.yml
+violates R2.pull-request-types r2-pull-request-types-labeled.yml
 violates R2.merge-group r2-merge-group.yml
 violates R2.push-branches r2-push-branches.yml
 violates R2.push-branches clean.yml --default-branch develop
 violates R2.no-dispatch r2-no-dispatch.yml
 violates R2.no-filter r2-no-filter-pull-request.yml
 violates R2.no-filter r2-no-filter-push.yml
-violates R2.concurrency r2-concurrency-group.yml
-violates R2.concurrency r2-concurrency-group-ref.yml
-violates R2.concurrency r2-concurrency-cancel.yml
+violates R2.workflow-concurrency r2-workflow-concurrency.yml
+violates R2.job-concurrency r2-job-concurrency-index.yml
+violates R2.job-concurrency r2-job-concurrency-sha.yml
+violates R2.job-concurrency r2-job-concurrency-cancel.yml
+violates R2.job-concurrency r2-job-concurrency-ci.yml
 violates R1.gate-job r1-gate-missing.yml
 violates R1.gate-job r1-gate-if.yml
 violates R1.gate-job r1-gate-needs.yml
@@ -69,8 +72,8 @@ violates R5.pin r5-pin-tag.yml
 violates R5.pin r5-pin-comment.yml
 violates R5.pin r5-pin-docker.yml
 
-tpl="$here/../templates/default/.github/workflows/ci.yml"
-expect 0 "the default caller template is clean" --ci-workflow "$tpl" "$tpl"
+tpl="$here/../templates/default/.github/workflows"
+expect 0 "the default caller template is clean" --ci-workflow "$tpl/ci.yml" "$tpl/ci.yml" "$tpl/full.yml"
 
 listed="$(run --list-rules | "$py" -I -c 'import json,sys; print("\n".join(sorted(r["id"] for r in json.load(sys.stdin))))')"
 used="$(grep -o '"R[0-9]\.[a-z-]*"' "$lint" | tr -d '"' | sort -u | grep -vxF -f <(printf '%s\n' "$listed") || true)"

@@ -1,0 +1,52 @@
+name: changes
+description: >-
+  Change detection for RFC-1 R13's lanes. A pull request takes the fast lane;
+  the merge queue, a push, a schedule and a manual run take the full lane. A
+  fast change falls back to full when it touches Cargo.lock, the toolchain, CI
+  files, shared configuration, test harnesses, schemas or a package other
+  workspace members depend on, deletes or renames a file, changes more than
+  thirty files, or matches full-paths. Needs a full-history checkout
+  (actions/checkout with fetch-depth: 0) and, for a Rust workspace, cargo on
+  PATH; reads nothing over the network but git's own history.
+
+inputs:
+  working-directory:
+    description: >-
+      The Cargo workspace root, relative to the repository root, whose touched
+      packages are listed. Empty when the repository is not Rust.
+    required: false
+    default: ""
+  full-paths:
+    description: Newline-separated globs whose change also forces the full lane.
+    required: false
+    default: ""
+
+outputs:
+  mode:
+    description: fast on pull_request, full on any other event.
+    value: ${{ steps.changes.outputs.mode }}
+  full:
+    description: '"true" when mode is full or a change falls back to full.'
+    value: ${{ steps.changes.outputs.full }}
+  files:
+    description: The changed paths, one per line.
+    value: ${{ steps.changes.outputs.files }}
+  packages:
+    description: The touched workspace packages, space-separated; empty when full.
+    value: ${{ steps.changes.outputs.packages }}
+
+runs:
+  using: composite
+  steps:
+    - name: list the change and its lane
+      id: changes
+      shell: bash
+      env:
+        CHANGES: ${{ github.action_path }}/../../scripts/changes.sh
+        EVENT: ${{ github.event_name }}
+        BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        FULL_PATHS: ${{ inputs.full-paths }}
+        # The runner's installed toolchain reads the manifests, so a pinned one is never downloaded.
+        RUSTUP_TOOLCHAIN: stable
+      run: '"$CHANGES"'

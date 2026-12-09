@@ -1,16 +1,13 @@
 name: ci
 
-# Triggers and concurrency follow RFC-1 R2.
+# Triggers and concurrency follow RFC-1 R2. Every job runs on every event but
+# the macOS installers, which run on main only (R13).
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened]
   merge_group:
   push:
     branches: [main]
-
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 permissions:
   contents: read
@@ -29,6 +26,17 @@ jobs:
         env:
           PYTHON: ${{ runner.temp }}/venv/bin/python
 
+  # The changes action over this repository's own events, which have no Cargo workspace.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./ci/actions/changes
+
   workflow-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -40,18 +48,13 @@ jobs:
 
   # The released actions, called the way a project calls them: by repository
   # path at a tag's SHA, so a remote caller's resolution of each action's
-  # scripts is exercised, over the caller template.
+  # scripts is exercised. The workflow-lint of v0.10.0 and earlier requires the
+  # label triggers and workflow-level group the caller template refuses, so no
+  # tagged lint runs over it.
   tagged-actions:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: ci/templates
-      - uses: urzuahq/platform/ci/actions/workflow-lint@21886db0427ea52c580734377df87e3ee8f5cb36 # v0.6.0
-        with:
-          working-directory: ci/templates/default
       - uses: urzuahq/platform/ci/actions/ci-gate@21886db0427ea52c580734377df87e3ee8f5cb36 # v0.6.0
         with:
           needs: '{"checks":{"result":"success"},"workflow-lint":{"result":"success"},"changeset":{"result":"skipped"}}'
@@ -86,30 +89,19 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # A merge-queue event carries no github.base_ref; without its own base
-      # the gate skips the diff rules, drift included, for the queued commit.
-      - name: resolve the base branch for the diff rules
-        id: base
-        env:
-          PR_BASE: ${{ github.base_ref }}
-          QUEUE_BASE: ${{ github.event.merge_group.base_ref }}
-        run: echo "ref=${PR_BASE:-${QUEUE_BASE#refs/heads/}}" >> "$GITHUB_OUTPUT"
       - uses: ./ci/actions/install-garita
       - uses: ./ci/actions/install-urzua
+      # In the merge queue the action checks every record only (decision 1904).
       - uses: ./ci/actions/records
         with:
-          base-ref: ${{ steps.base.outputs.ref }}
+          base-ref: ${{ github.base_ref }}
           actors: "true"
 
   installers:
-    name: installers (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    name: installers (ubuntu-latest)
+    runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    steps:
+    steps: &installers
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -125,6 +117,15 @@ jobs:
           cargo-machete --version
           garita --version
           urzua --version
+
+  # A macOS runner shortage cancels the job, and in the merge queue a
+  # cancellation ejects the pull request, so it runs on main only (decision 1903).
+  installers-macos:
+    name: installers (macos-latest)
+    if: github.event_name == 'push'
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps: *installers
 
   # The pin check over the network, against the kit's v1.1.0 as a tool vendors
   # it. The conformance runner needs a built tool and runs in the adopters.
@@ -147,7 +148,7 @@ jobs:
   # The one required check (RFC-1 R1), run through the action callers use.
   ci:
     name: ci
-    needs: [scripts, workflow-lint, tagged-actions, tagged-changeset, records, installers, contract-pin]
+    needs: [scripts, changes, workflow-lint, tagged-actions, tagged-changeset, records, installers, installers-macos, contract-pin]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -159,4 +160,4 @@ jobs:
       - uses: ./ci/actions/ci-gate
         with:
           needs: ${{ toJSON(needs) }}
-          allow-skipped: tagged-changeset
+          allow-skipped: ${{ github.event_name == 'push' && 'tagged-changeset' || github.event_name == 'pull_request' && 'installers-macos' || 'tagged-changeset,installers-macos' }}

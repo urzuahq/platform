@@ -3,7 +3,10 @@
 # as `urzua check` over every record and, with a base branch, as
 # `urzua check --base origin/<base>` over the change, with the pull request's
 # actors when asked. Both reports are printed; either failing fails the gate.
+# A merge-group run checks every record only: the approval rule is judged on
+# the pull request, and the queue checks every record.
 #
+#   EVENT     the event name; merge_group skips the run over the change
 #   BASE_REF  the base branch name, empty on a push
 #   CHECK     the garita check that runs urzua (default records)
 #   ACTORS    "true" writes the actors file for diff.decider-required
@@ -20,6 +23,7 @@ set -uo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 base="${BASE_REF:-}"
+[ "${EVENT:-}" = merge_group ] && base=""
 check="${CHECK:-records}"
 out="${OUT:?OUT is required}"
 mkdir -p "$out" || exit 2

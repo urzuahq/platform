@@ -2,14 +2,17 @@ name: records
 description: >-
   The records gate (RFC-1 R10): garita runs the repository's urzua check over
   every record and, with a base branch, over the change, with the pull
-  request's author and current approvers when asked. Needs garita and urzua on
+  request's author and current approvers when asked. In the merge queue it
+  checks every record only. Needs garita and urzua on
   PATH (the install-garita and install-urzua actions) and a full-history
   checkout. The repository's .garita/config.yaml declares the check as
   `native: urzua` with `on: [push, ci]`.
 
 inputs:
   base-ref:
-    description: The base branch name. Empty on a push, which checks every record only.
+    description: >-
+      The base branch name. Empty on a push, which checks every record only. A
+      merge-group event ignores it.
     required: false
     default: ""
   check:
@@ -42,6 +45,7 @@ runs:
       shell: bash
       env:
         RECORDS: ${{ github.action_path }}/../../scripts/records.sh
+        EVENT: ${{ github.event_name }}
         BASE_REF: ${{ inputs.base-ref }}
         CHECK: ${{ inputs.check }}
         ACTORS: ${{ inputs.actors }}
