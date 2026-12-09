@@ -66,6 +66,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,6 +77,9 @@ jobs:
       - uses: urzuahq/platform/ci/actions/records@0000000000000000000000000000000000000000 # v0.11.0
         with:
           base-ref: ${{ github.base_ref }}
+          # diff.decider-required reads the approvers from this file; a repository without
+          # `authority` in .urzua drops it and pull-requests: read.
+          actors: "true"
 
   workflow-lint:
     runs-on: ubuntu-latest
