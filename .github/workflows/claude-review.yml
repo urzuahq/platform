@@ -16,6 +16,7 @@ name: claude-review
 # Secret CLAUDE_CODE_OAUTH_TOKEN, passed by name. The action trades the job's
 # OIDC token for a claude App token, so the caller grants id-token: write and
 # passes no github_token: a github_token would post as that token's login.
+# A re-run with debug logging prints Claude's full output, to read a failure.
 
 on:
   workflow_call:
@@ -56,6 +57,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           allowed_bots: ${{ inputs.allowed-bots }}
+          show_full_output: ${{ runner.debug == '1' }}
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
