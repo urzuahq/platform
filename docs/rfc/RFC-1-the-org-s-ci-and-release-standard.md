@@ -129,17 +129,21 @@ amendment (attestation is blocking); garita RFC-4 §2 and §5, and garita's `pub
 **R9. Branch protection.** A ruleset on the default branch: pull request required (0 approvals for a
 sole maintainer), code-owner review required, stale approvals dismissed on push, last-push approval not
 required, `ci` required (GitHub Actions source), force pushes and deletion blocked. The default-branch
-ruleset has no bypass actor, except that a repository may give the organization-admin role a bypass in
-`pull_request` mode only; decision-agent-kit and urzua do. Code-owner review means a change to a
+ruleset's only bypass actor is the organization-admin role, in `pull_request` mode only, and every
+repository carries it. Code-owner review means a change to a
 guarded or protected path that `CODEOWNERS` assigns to the maintainer needs their approval. GitHub does
 not let an author approve their own pull request, so the bypass is how the maintainer merges their own
 change to such a path. In `pull_request` mode it lets an organization admin merge a pull request that
-has not met the ruleset's rules, including `ci`; it does not let anyone push to the branch directly. No
-rule on the `release` branch. A tag ruleset on `v*` may block update and deletion but never creation,
-which `publish-release` needs to push its tag. *Evidence:* urzua ADR-95 §4; status-page decisions 547
-and 559; the live default-branch rulesets on urzua (named `release`) and on garita, agent-cli-kit,
-decision-agent-kit and this repository (each named `main`) match this, and only decision-agent-kit's
-and urzua's carry the bypass. *How:* **stated**; a repository setting the maintainer applies (§5).
+has not met the ruleset's rules, including `ci`; it does not let anyone push to the branch directly.
+Anything holding an organization-admin account can therefore merge without review, a risk the
+maintainer accepted. A repository whose release workflow pushes a `release` branch protects it with a
+ruleset that blocks its creation, update, deletion and force pushes, with the release App as the only
+bypass actor (mode `always`), so only that App writes it. A tag ruleset on `v*` may block update and
+deletion but never creation, which `publish-release` needs to push its tag. *Evidence:* urzua ADR-95
+§4; status-page decisions 547, 559, 1612 and 1873; the live default-branch rulesets on urzua (named
+`release`) and on garita, agent-cli-kit, decision-agent-kit, urzuahq.github.io and this repository
+(each named `main`) all carry the bypass, and garita's and urzua's `release branch` rulesets name the
+urzua-release App. *How:* **stated**; a repository setting the maintainer applies (§5).
 
 **R10. The records gate.** A repository with records runs them through garita. Its
 `.garita/config.yaml` declares a check `records` with `native: urzua` and `on: [push, ci]`, and its
@@ -218,7 +222,8 @@ requiring it would block every merge. After step 1:
 
 ```sh
 gh api -X POST repos/urzuahq/platform/rulesets --input - <<'EOF'
-{"name":"main","target":"branch","enforcement":"active","bypass_actors":[],
+{"name":"main","target":"branch","enforcement":"active",
+ "bypass_actors":[{"actor_id":null,"actor_type":"OrganizationAdmin","bypass_mode":"pull_request"}],
  "conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},
  "rules":[{"type":"deletion"},{"type":"non_fast_forward"},
   {"type":"pull_request","parameters":{"required_approving_review_count":0,
@@ -315,3 +320,4 @@ Each unit lands with its tests and is adopted by one project before the next sta
 > | 2026-11-29 | R11's *How* and build step 5 name the `agent-cli-contract` composite action, not a reusable workflow `agent-cli-contract.yml`. **Why:** the unit has been an action since `v0.4.0` (pull request #7, merged with the maintainer's approval), for the reason the 2026-11-25 `workflow-lint` row gives; the record now says what was built. What a project must do is unchanged. | **structural** |
 > | 2026-12-01 | R9 requires code-owner review, so a change to a guarded or protected path that `CODEOWNERS` assigns to the maintainer needs their approval, with stale approvals dismissed on push and last-push approval not required. A repository may give the organization-admin role a bypass in `pull_request` mode only, which never allows a direct push; decision-agent-kit and urzua do. R9's evidence names the live rulesets on all five repositories. §5's ruleset example sets the same values and keeps no bypass actor, which R9 still allows. **Why:** with 0 required approvals and no code-owner review, a pull request that changed a guarded or protected path could merge without the maintainer's approval. GitHub does not let an author approve their own pull request, so without the bypass the maintainer could not merge their own change to such a path. The maintainer approved both. Their answers: "amend it" (status-page decision 547) and "b: bypass for me" (status-page decision 559). The rulesets on all five repositories already carry the required settings, and decision-agent-kit's and urzua's carry the bypass, so no repository has to change. | **substantive** |
 > | 2026-12-08 | R10 names garita as the caller of the records gate: a repository declares urzua as the garita check `records` and calls garita through the `records` action, after `install-garita` (garita `v0.4.0`) and `install-urzua` (urzua `v0.4.20`, up from `v0.4.15`; garita passes `--actors` only to a urzua whose `describe` declares it, as from `v0.4.17`), in place of `urzua-gate`. The action keeps what `urzua-gate` did for this repository: the history check, both urzua runs, the actors file and the failing verdict. It drops the pull request comment and the inline annotations, since garita's JSON report in the job log is the verdict, and so needs `pull-requests: read`, not `write`. **Why:** MILE-3, from the org plan in which CI calls garita and garita runs urzua; garita `v0.4.0` ships urzua as a native check and forwards the actors file. The maintainer approved the plan on 2026-12-01, in their words as MILE-3 quotes them: "in terms of the plan, I think everything looks good ... Yeah, I'm happy with the direction of everything." They chose to wait for garita's native urzua check over wrapping urzua in a plain check. Their answer: "a: wait for native urzua" (status-page decision 967). An adopter adds the check to its `.garita/config.yaml` and swaps `urzua-gate` for the three actions when it bumps to the tag that carries them. | **substantive** |
+> | 2026-12-09 | R9: every repository's default-branch ruleset carries the organization-admin bypass in `pull_request` mode, and §5's example sets it; a repository whose release workflow pushes a `release` branch protects it with a ruleset only the release App bypasses. **Why:** the maintainer asked for the bypass on every repository and accepted that anything holding an organization-admin account can merge without review (status-page decision 1873, and their words: "Orgadmin merge bypass actually enable for all repos", "I accept risk"). It was added to garita's, agent-cli-kit's, decision-agent-kit's, urzuahq.github.io's and this repository's `main` rulesets, as urzua's already had it. The `release branch` rulesets on garita and urzua came with decision 1612, and R9 still said no rule applied to that branch. | **substantive** |
