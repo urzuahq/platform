@@ -2,7 +2,8 @@
 # Cases for records.sh over a stub garita: the right two runs, the actors file
 # only when asked and readable, a shallow checkout or a missing base refused,
 # a gate that fails on blocking findings or a run that could not run, and a
-# change touching no record that passes only on garita's zero-exit no-op.
+# change touching no record that passes only on garita's zero-exit no-op, and a
+# merge-group run that checks every record only.
 set -uo pipefail
 
 script="$(cd "$(dirname "$0")" && pwd)/records.sh"
@@ -65,7 +66,25 @@ run "$tmp/full" BASE_REF=main ACTORS=true PR_NUMBER=7 GH_DOWN=1; got=$?
 expect 0 "an unreadable API runs without actors, for urzua to judge" "$got" "$all|run --trigger push --base origin/main records"
 
 run "$tmp/full" BASE_REF=main ACTORS=true; got=$?
-expect 0 "a merge-queue run has no pull request and writes no actors" "$got" "$all|run --trigger push --base origin/main records"
+expect 0 "actors without a pull request number write no actors file" "$got" "$all|run --trigger push --base origin/main records"
+
+run "$tmp/full" EVENT=merge_group BASE_REF=main ACTORS=true; got=$?
+expect 0 "a merge-group run checks every record only" "$got" "$all"
+
+run "$tmp/full" EVENT=merge_group BASE_REF=nope; got=$?
+expect 0 "a merge-group run never reads the base" "$got" "$all"
+
+run "$tmp/full" EVENT=merge_group BASE_REF=main ALL_EXIT=1; got=$?
+expect 1 "a merge-group run fails on blocking findings over every record" "$got" "$all"
+
+run "$tmp/full" EVENT=merge_group BASE_REF=main ALL_EXIT=2; got=$?
+expect 2 "a merge-group run that could not run is not a pass" "$got" "$all"
+
+run "$tmp/shallow" EVENT=merge_group; got=$?
+expect 2 "a merge-group run refuses a shallow checkout" "$got" ""
+
+run "$tmp/full" EVENT=pull_request BASE_REF=main; got=$?
+expect 0 "a pull_request event checks the change too" "$got" "$all|run --trigger push --base origin/main records"
 
 run "$tmp/full" BASE_REF=main CHECK=urzua; got=$?
 expect 0 "the check name is passed through" "$got" "run --trigger ci urzua|run --trigger push --base origin/main urzua"
