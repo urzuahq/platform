@@ -28,6 +28,35 @@ Call a unit at the full commit SHA of a tag, with the tag in a comment:
 
 Never a branch or a bare tag. Tags never move.
 
+### Claude review
+
+A repository gets a Claude review on every pull request with a `review.yml` beside its `ci.yml`,
+and orch's `claude` gates in `.orch/config.yml` read it. It is never a required check.
+
+```yaml
+name: review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  claude:
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    uses: urzuahq/platform/.github/workflows/claude-review.yml@<40-hex-sha> # v0.11.0
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+```
+
+The secret is the organization's. When a review fails, "Re-run with debug logging" prints
+Claude's output.
+
 ## Working here
 
 `make ci` runs shellcheck and every planted-violation test. `make presubmit` runs the fast path
