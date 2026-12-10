@@ -28,7 +28,9 @@ record_types:
     required_fields: [Stable-Id, Status, Date, Author]
     header_shape: yaml-frontmatter
     prefix: MILE
-    known_fields: [Realized-by]
+    known_fields: [Realized-by, Depends-on, Blocks, Target, Estimate, Priority]
+    pointer_fields: [Depends-on, Blocks]
+    narrative_fields: []
     statuses:
       values: [Planned, InProgress, Done, WontDo, Paused]
       initial: [Planned]
@@ -98,5 +100,15 @@ authority:
       by: maintainers
     - paths: [".github/workflows", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**", "ci/actions/homebrew-bump/**", "ci/actions/records/**", "ci/scripts/records.sh", "ci/scripts/pr-actors.sh", "ci/actions/install-garita/**", "ci/actions/install-urzua/**"]
       by: maintainers
+relation_pairs:
+  - name: sequencing
+    forward: Depends-on
+    inverse: Blocks
+    reciprocity: none
+    cross_type: true
+    acyclic: true
+roadmap:
+  pairs: [sequencing]
+  work_types: [milestone]
 harness:
   outside_writes: shared
