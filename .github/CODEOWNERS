@@ -2,6 +2,8 @@
 # reviews any change to them. Every other path has no owner and merges once CI
 # is green and a second agent reviewed the exact head.
 /.github/workflows/  @beauwilliams
+/.github/CODEOWNERS  @beauwilliams
+/ci/actions/install-*/  @beauwilliams
 /ci/**/*release*     @beauwilliams
 /ci/**/*secret*      @beauwilliams
 /ci/actions/homebrew-bump/  @beauwilliams

@@ -99,7 +99,7 @@ authority:
       by: maintainers
     # Decision 2607: the workflows, releases, credentials and the records gate
     # stay the maintainer's; the same list as .garita and CODEOWNERS.
-    - paths: [".github/workflows", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**", "ci/actions/homebrew-bump/**", "ci/actions/records/**", "ci/scripts/records.sh", "ci/scripts/pr-actors.sh"]
+    - paths: [".github/workflows", ".github/CODEOWNERS", "ci/actions/install-*/**", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**", "ci/actions/homebrew-bump/**", "ci/actions/records/**", "ci/scripts/records.sh", "ci/scripts/pr-actors.sh"]
       by: maintainers
 harness:
   outside_writes: shared

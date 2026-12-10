@@ -13,6 +13,8 @@ risk:
   default: guarded
   protected:
     - ".github/workflows/**"
+    - ".github/CODEOWNERS"
+    - "ci/actions/install-*/**"
     - "ci/**/*release*"
     - "ci/**/*release*/**"
     - "ci/**/*secret*"
