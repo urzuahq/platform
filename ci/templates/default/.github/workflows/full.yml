@@ -29,7 +29,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      # The v0.11.0 SHA is unknown until that tag is cut; it replaces the zeros.
-      - uses: urzuahq/platform/ci/actions/ci-gate@0000000000000000000000000000000000000000 # v0.11.0
+      - uses: urzuahq/platform/ci/actions/ci-gate@736dd7eb5905e2e0e9d5dc5fe5d1f27497c1e3cf # v0.11.0
         with:
           needs: ${{ toJSON(needs) }}

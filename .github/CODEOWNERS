@@ -1,22 +1,15 @@
-# The protected paths of .garita/config.yaml: the maintainer reviews any change
-# to them. Every other path has no owner and merges without a person.
-/.github/            @beauwilliams
-/.garita/            @beauwilliams
-/.orch/              @beauwilliams
-/.urzua/             @beauwilliams
-/docs/rfc/           @beauwilliams
+# The protected paths of .garita/config.yaml (decision 2607): the maintainer
+# reviews any change to them. Every other path has no owner and merges once CI
+# is green and a second agent reviewed the exact head.
+/.github/  @beauwilliams
+/ci/actions/install-*/  @beauwilliams
 /ci/**/*release*     @beauwilliams
 /ci/**/*secret*      @beauwilliams
-# Pushes to another repository with a write credential.
-/ci/actions/homebrew-bump/ @beauwilliams
-# The records gate, which ci.yml runs from the pull request's head.
-/ci/actions/install-garita/ @beauwilliams
-/ci/actions/install-urzua/  @beauwilliams
+/ci/actions/homebrew-bump/  @beauwilliams
 /ci/actions/records/        @beauwilliams
 /ci/scripts/records.sh      @beauwilliams
 /ci/scripts/pr-actors.sh    @beauwilliams
-# garita also protects .tla and .qnt specs in any case; CODEOWNERS has no
-# character classes, so only these spellings are listed.
+# TLA+ and Quint specs: garita protects these in any case (built in).
 *.tla                @beauwilliams
 *.TLA                @beauwilliams
 *.qnt                @beauwilliams
