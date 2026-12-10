@@ -1,27 +1,23 @@
 schema_version: 1
 
-# Only protected paths need a person, sized by urzua RFC-56 (decision 2403): a
-# change waits for the maintainer when it is hard to notice or undo, or when it
-# weakens the gate. Every other change, RFCs included, merges once its checks
-# and an independent review are green, and a revert undoes it; an RFC's Status
-# move stays the maintainer's through urzua's rfc gate.
-# .github/CODEOWNERS names the maintainer on exactly the protected paths.
+# Only the maintainer's always-them list needs a person (decision 2607, which
+# narrows decision 2403's RFC-56 list): the workflows that gate merges and
+# releases, release, secret and publish config, and the records gate. Every
+# other change, config and CODEOWNERS included, merges once CI is green and a
+# second agent has reviewed its head. An RFC moving to Accepted stays the
+# maintainer's through urzua's rfc gate. .github/CODEOWNERS names the
+# maintainer on exactly the protected paths.
 #
 # Kept, and why:
-# - .github/**, .garita/**, .orch/**, .podio/**, .urzua/**: the gate itself.
-#   A change here can switch off the checks that would show it, and CI runs
-#   main's copy only after the merge, so a bad one is found late.
-# - ci/**/*release*, ci/**/*secret*: releases and credentials. A tag or a
-#   published artifact can't be recalled, and a leaked secret stays leaked.
-# - ci/actions/homebrew-bump/**: pushes to another repository with a write
-#   credential; a bad push lands outside this repository's history and review.
-# - ci/actions/records/**, ci/scripts/records.sh, ci/scripts/pr-actors.sh: the
-#   records gate, run from the pull request's head, so a change judges itself;
-#   pr-actors.sh writes the approval evidence the gate trusts.
-# - ci/actions/install-*/**, ci/scripts/workflow-lint-requirements.txt: the
-#   versions and checksums of every tool CI and the adopters run. A changed pin
-#   is a new dependency; the file can't tell an addition from a bump, so it is
-#   all kept.
+# - .github/workflows/**: the workflows that gate merges and releases; a change
+#   can switch off the checks that would show it.
+# - ci/**/*release*, ci/**/*secret*, ci/actions/homebrew-bump/**: release,
+#   secret and publish config. A tag or published artifact can't be recalled,
+#   and a leaked secret stays leaked.
+# - ci/actions/records/**, ci/scripts/records.sh, ci/scripts/pr-actors.sh,
+#   ci/actions/install-garita/**, ci/actions/install-urzua/**: the records gate
+#   and the binaries it runs, which ci.yml runs from the pull request's head,
+#   so a change would judge itself.
 risk:
   classes:
     - { name: routine, approvals: 0 }
@@ -30,11 +26,7 @@ risk:
     - { name: protected, approvals: 1, author_counts: false }
   default: guarded
   protected:
-    - ".github/**"
-    - ".garita/**"
-    - ".orch/**"
-    - ".podio/**"
-    - ".urzua/**"
+    - ".github/workflows/**"
     - "ci/**/*release*"
     - "ci/**/*release*/**"
     - "ci/**/*secret*"
@@ -43,8 +35,8 @@ risk:
     - "ci/actions/records/**"
     - "ci/scripts/records.sh"
     - "ci/scripts/pr-actors.sh"
-    - "ci/actions/install-*/**"
-    - "ci/scripts/workflow-lint-requirements.txt"
+    - "ci/actions/install-garita/**"
+    - "ci/actions/install-urzua/**"
   match:
     - { paths: ["README.md"], class: routine }
     - { paths: ["ci/actions/**", "ci/scripts/**", "ci/templates/**", "Makefile"], class: core }
