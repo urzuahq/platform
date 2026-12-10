@@ -1,6 +1,7 @@
 ---
 Stable-Id: 01M98CFBD2XDNP9RX2T6TJGBF9
-Status: Planned
+Status: Done
+Realized-by: code:.github/workflows/rust.yml, test:ci/scripts/rust-workflow.test.sh
 Date: 2026-12-07
 Author: beauwilliams
 ---
@@ -30,3 +31,11 @@ urzua does the same around its own acceptance and gate jobs.
   request with `ci` green on the pinned call.
 - urzua's `ci` calls it through a patch prepared here and applied by the maintainer (RFC-1 §4.5),
   keeping its acceptance and gate jobs. Evidence: the urzua commit or pull request carrying the patch.
+
+## Evidence
+
+- `rust.yml` with its inputs, `shards` among them, and its R14 and `main`-only cache tests: #35 and #36.
+- The tags: v0.8.0 (af47376) and v0.9.0 (206fff2).
+- garita's `checks.yml` calls `urzuahq/platform/.github/workflows/rust.yml@af47376` (v0.8.0), with its
+  own lint, build and test jobs removed.
+- urzua's `checks.yml` calls `rust.yml@206fff2` (v0.9.0), keeping its acceptance and gate jobs: urzua#750.

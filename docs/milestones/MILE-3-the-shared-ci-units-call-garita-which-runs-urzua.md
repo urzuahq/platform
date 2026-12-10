@@ -1,6 +1,8 @@
 ---
 Stable-Id: 01M8STMWHV16FXGDWV6DWPX2SE
-Status: Planned
+Status: InProgress
+Target: 2026-12-11
+Priority: P1
 Date: 2026-12-01
 Author: beauwilliams
 ---
