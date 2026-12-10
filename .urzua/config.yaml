@@ -97,9 +97,9 @@ authority:
     - type: milestone
       to: [InProgress, Done, WontDo, Paused]
       by: maintainers
-    # docs/rfc is left to garita and CODEOWNERS, so a Draft RFC can still be
-    # created; the rfc gate above holds every acceptance.
-    - paths: [".github", ".garita", ".orch", ".podio", ".urzua", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**", "ci/actions/homebrew-bump/**", "ci/actions/records/**", "ci/scripts/records.sh", "ci/scripts/pr-actors.sh", "ci/actions/install-*/**", "ci/scripts/workflow-lint-requirements.txt"]
+    # Decision 2607: the workflows, releases, credentials and the records gate
+    # stay the maintainer's; the same list as .garita and CODEOWNERS.
+    - paths: [".github/workflows", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**", "ci/actions/homebrew-bump/**", "ci/actions/records/**", "ci/scripts/records.sh", "ci/scripts/pr-actors.sh"]
       by: maintainers
 harness:
   outside_writes: shared
