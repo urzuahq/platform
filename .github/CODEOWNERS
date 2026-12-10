@@ -9,3 +9,8 @@
 /ci/actions/records/        @beauwilliams
 /ci/scripts/records.sh      @beauwilliams
 /ci/scripts/pr-actors.sh    @beauwilliams
+# TLA+ and Quint specs: garita protects these in any case (built in).
+*.tla                @beauwilliams
+*.TLA                @beauwilliams
+*.qnt                @beauwilliams
+*.QNT                @beauwilliams
