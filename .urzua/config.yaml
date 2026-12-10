@@ -31,11 +31,6 @@ record_types:
     known_fields: [Realized-by, Depends-on, Blocks, Target, Estimate, Priority]
     pointer_fields: [Depends-on, Blocks]
     narrative_fields: []
-    schedule:
-      target: Target
-      estimate: Estimate
-      priority: Priority
-      priority_order: [P0, P1, P2, P3]
     statuses:
       values: [Planned, InProgress, Done, WontDo, Paused]
       initial: [Planned]
