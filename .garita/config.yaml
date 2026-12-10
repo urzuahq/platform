@@ -12,8 +12,7 @@ risk:
     - { name: protected, approvals: 1, author_counts: false }
   default: guarded
   protected:
-    - ".github/workflows/**"
-    - ".github/CODEOWNERS"
+    - ".github/**"
     - "ci/actions/install-*/**"
     - "ci/**/*release*"
     - "ci/**/*release*/**"
