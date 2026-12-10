@@ -2,6 +2,8 @@
 # maintainer reviews any change to them. Every other path has no owner and
 # merges without a person (decision 2607).
 /.github/workflows/  @beauwilliams
+/.github/CODEOWNERS  @beauwilliams
+/.garita/config.yaml @beauwilliams
 /ci/**/*release*     @beauwilliams
 /ci/**/*secret*      @beauwilliams
 /ci/actions/homebrew-bump/  @beauwilliams

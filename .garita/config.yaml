@@ -9,6 +9,9 @@ schema_version: 1
 # maintainer on exactly the protected paths.
 #
 # Kept, and why:
+# - .garita/config.yaml, .github/CODEOWNERS: they hold this list. Without them
+#   one agent-merged change could drop a path below, and the next could change
+#   that path with no person.
 # - .github/workflows/**: the workflows that gate merges and releases; a change
 #   can switch off the checks that would show it.
 # - ci/**/*release*, ci/**/*secret*, ci/actions/homebrew-bump/**: release,
@@ -27,6 +30,8 @@ risk:
   default: guarded
   protected:
     - ".github/workflows/**"
+    - ".github/CODEOWNERS"
+    - ".garita/config.yaml"
     - "ci/**/*release*"
     - "ci/**/*release*/**"
     - "ci/**/*secret*"

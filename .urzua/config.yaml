@@ -98,7 +98,7 @@ authority:
     - type: rfc
       to: [Accepted]
       by: maintainers
-    - paths: [".github/workflows", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**", "ci/actions/homebrew-bump/**", "ci/actions/records/**", "ci/scripts/records.sh", "ci/scripts/pr-actors.sh", "ci/actions/install-garita/**", "ci/actions/install-urzua/**"]
+    - paths: [".github/workflows", ".github/CODEOWNERS", ".garita/config.yaml", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**", "ci/actions/homebrew-bump/**", "ci/actions/records/**", "ci/scripts/records.sh", "ci/scripts/pr-actors.sh", "ci/actions/install-garita/**", "ci/actions/install-urzua/**"]
       by: maintainers
 relation_pairs:
   - name: sequencing
