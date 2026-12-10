@@ -1,9 +1,23 @@
 schema_version: 1
 
-# Only protected paths need a person (decision 2607): the workflows, releases
-# and credentials, and the records gate CI runs from the pull request's head.
-# Every other change merges once CI is green and a second agent reviewed the
-# exact head. .github/CODEOWNERS names the maintainer on exactly these paths.
+# Only the maintainer's always-them list needs a person (decision 2607, which
+# narrows decision 2403's RFC-56 list): the workflows that gate merges and
+# releases, release, secret and publish config, and the records gate. Every
+# other change, config and CODEOWNERS included, merges once CI is green and a
+# second agent has reviewed its head. An RFC moving to Accepted stays the
+# maintainer's through urzua's rfc gate. .github/CODEOWNERS names the
+# maintainer on exactly the protected paths.
+#
+# Kept, and why:
+# - .github/workflows/**: the workflows that gate merges and releases; a change
+#   can switch off the checks that would show it.
+# - ci/**/*release*, ci/**/*secret*, ci/actions/homebrew-bump/**: release,
+#   secret and publish config. A tag or published artifact can't be recalled,
+#   and a leaked secret stays leaked.
+# - ci/actions/records/**, ci/scripts/records.sh, ci/scripts/pr-actors.sh,
+#   ci/actions/install-garita/**, ci/actions/install-urzua/**: the records gate
+#   and the binaries it runs, which ci.yml runs from the pull request's head,
+#   so a change would judge itself.
 risk:
   classes:
     - { name: routine, approvals: 0 }
@@ -12,8 +26,7 @@ risk:
     - { name: protected, approvals: 1, author_counts: false }
   default: guarded
   protected:
-    - ".github/**"
-    - "ci/actions/install-*/**"
+    - ".github/workflows/**"
     - "ci/**/*release*"
     - "ci/**/*release*/**"
     - "ci/**/*secret*"
@@ -22,6 +35,8 @@ risk:
     - "ci/actions/records/**"
     - "ci/scripts/records.sh"
     - "ci/scripts/pr-actors.sh"
+    - "ci/actions/install-garita/**"
+    - "ci/actions/install-urzua/**"
   match:
     - { paths: ["README.md"], class: routine }
     - { paths: ["ci/actions/**", "ci/scripts/**", "ci/templates/**", "Makefile"], class: core }

@@ -93,15 +93,12 @@ authority:
       logins:
         - beauwilliams
   gates:
+    # Decision 2607: of a record's Status moves, only an RFC's acceptance
+    # needs the maintainer.
     - type: rfc
-      to: [Accepted, Rejected, Superseded]
+      to: [Accepted]
       by: maintainers
-    - type: milestone
-      to: [InProgress, Done, WontDo, Paused]
-      by: maintainers
-    # Decision 2607: the workflows, releases, credentials and the records gate
-    # stay the maintainer's; the same list as .garita and CODEOWNERS.
-    - paths: [".github", "ci/actions/install-*/**", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**", "ci/actions/homebrew-bump/**", "ci/actions/records/**", "ci/scripts/records.sh", "ci/scripts/pr-actors.sh"]
+    - paths: [".github/workflows", "ci/**/*release*", "ci/**/*release*/**", "ci/**/*secret*", "ci/**/*secret*/**", "ci/actions/homebrew-bump/**", "ci/actions/records/**", "ci/scripts/records.sh", "ci/scripts/pr-actors.sh", "ci/actions/install-garita/**", "ci/actions/install-urzua/**"]
       by: maintainers
 relation_pairs:
   - name: sequencing
