@@ -104,7 +104,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
-      group: ${{ github.workflow }}-${{ github.job }}-${{ inputs.working-directory }}-${{ strategy.job-index }}-${{ github.event.pull_request.number || github.sha }}
+      group: ${{ github.workflow }}-rust-lint-${{ inputs.working-directory }}-${{ strategy.job-index }}-${{ github.event.pull_request.number || github.sha }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
@@ -131,7 +131,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
-      group: ${{ github.workflow }}-${{ github.job }}-${{ inputs.working-directory }}-${{ strategy.job-index }}-${{ github.event.pull_request.number || github.sha }}
+      group: ${{ github.workflow }}-rust-build-${{ inputs.working-directory }}-${{ strategy.job-index }}-${{ github.event.pull_request.number || github.sha }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
@@ -156,7 +156,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     concurrency:
-      group: ${{ github.workflow }}-${{ github.job }}-${{ inputs.working-directory }}-${{ strategy.job-index }}-${{ github.event.pull_request.number || github.sha }}
+      group: ${{ github.workflow }}-rust-shards-${{ inputs.working-directory }}-${{ strategy.job-index }}-${{ github.event.pull_request.number || github.sha }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read
@@ -228,7 +228,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     concurrency:
-      group: ${{ github.workflow }}-${{ github.job }}-${{ inputs.working-directory }}-${{ strategy.job-index }}-${{ github.event.pull_request.number || github.sha }}
+      group: ${{ github.workflow }}-rust-test-${{ inputs.working-directory }}-${{ strategy.job-index }}-${{ github.event.pull_request.number || github.sha }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     permissions:
       contents: read

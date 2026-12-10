@@ -31,7 +31,7 @@ RULES = {
     "R2.no-dispatch": ("ci", "workflow_dispatch is not a trigger"),
     "R2.no-filter": ("ci", "pull_request and merge_group have no branches or paths filter"),
     "R2.workflow-concurrency": ("ci", "no workflow-level concurrency"),
-    "R2.job-concurrency": ("ci", "a job's concurrency group names strategy.job-index or matrix. and github.sha, "
+    "R2.job-concurrency": ("ci", "a job's concurrency group spells out its job id and names strategy.job-index or matrix. and github.sha, "
                            "cancels on pull_request only, and the ci job sets none"),
     "R4.permissions": ("all", "top-level permissions exist and grant no write"),
     "R4.timeout": ("all", "every job sets timeout-minutes"),
@@ -160,6 +160,10 @@ class Linter:
                 self.add(line_of(group or k), "R2.job-concurrency",
                          f"job {job_id}'s concurrency group must name strategy.job-index (or matrix.) "
                          "and github.sha, so shards and commits never share a group")
+            if re.search(r"\bgithub\.job\b", exprs) or job_id not in EXPR.sub("", text):
+                self.add(line_of(group or k), "R2.job-concurrency",
+                         f"job {job_id}'s concurrency group must spell out {job_id} as text; "
+                         "github.job is empty there, so every job would share one group")
             if cancel is not None and norm(scalar(cancel) or "") not in JOB_CANCEL:
                 self.add(line_of(cancel), "R2.job-concurrency",
                          f"job {job_id}'s cancel-in-progress must be {JOB_CANCEL[0]}")

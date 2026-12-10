@@ -18,7 +18,7 @@ jobs:
       matrix:
         os: [ubuntu-latest]
     concurrency:
-      group: ${{ github.workflow }}-${{ github.job }}-${{ matrix.os }}-${{ github.sha }}
+      group: ${{ github.workflow }}-build-${{ matrix.os }}-${{ github.sha }}
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,7 +38,7 @@ jobs:
   push:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    concurrency: ${{ github.workflow }}-${{ github.job }}-${{ strategy.job-index }}-${{ github.sha }}
+    concurrency: ${{ github.workflow }}-push-${{ strategy.job-index }}-${{ github.sha }}
     permissions:
       contents: write
     steps:
