@@ -31,8 +31,9 @@ RULES = {
     "R2.no-dispatch": ("ci", "workflow_dispatch is not a trigger"),
     "R2.no-filter": ("ci", "pull_request and merge_group have no branches or paths filter"),
     "R2.workflow-concurrency": ("ci", "no workflow-level concurrency"),
-    "R2.job-concurrency": ("ci", "a job's concurrency group names strategy.job-index or matrix. and github.sha, "
+    "R2.job-concurrency": ("ci", "a job's concurrency group spells out its job id and names strategy.job-index or matrix. and github.sha, "
                            "cancels on pull_request only, and the ci job sets none"),
+    "R2.no-github-job": ("all", "no job-level concurrency group uses github.job, which is empty there"),
     "R4.permissions": ("all", "top-level permissions exist and grant no write"),
     "R4.timeout": ("all", "every job sets timeout-minutes"),
     "R4.secrets-inherit": ("all", "no job passes secrets: inherit"),
@@ -144,6 +145,7 @@ class Linter:
             self.add(line_of(k), "R2.workflow-concurrency",
                      "workflow-level concurrency must not be set; a job may set its own")
         _, jobs = get(self.root, "jobs")
+        seen = {}
         for job_id, _, job in items(jobs):
             k, conc = get(job, "concurrency")
             if k is None:
@@ -160,6 +162,14 @@ class Linter:
                 self.add(line_of(group or k), "R2.job-concurrency",
                          f"job {job_id}'s concurrency group must name strategy.job-index (or matrix.) "
                          "and github.sha, so shards and commits never share a group")
+            spelled = job_id in (piece.strip("-") for piece in EXPR.sub(" ", text).split())
+            if not spelled:
+                self.add(line_of(group or k), "R2.job-concurrency",
+                         f"job {job_id}'s concurrency group must spell out {job_id} as text between its expressions")
+            if text in seen:
+                self.add(line_of(group or k), "R2.job-concurrency",
+                         f"job {job_id}'s concurrency group is the same as job {seen[text]}'s")
+            seen.setdefault(text, job_id)
             if cancel is not None and norm(scalar(cancel) or "") not in JOB_CANCEL:
                 self.add(line_of(cancel), "R2.job-concurrency",
                          f"job {job_id}'s cancel-in-progress must be {JOB_CANCEL[0]}")
@@ -202,6 +212,13 @@ class Linter:
         return False
 
     def lint_job(self, job_id, job):
+        _, conc = get(job, "concurrency")
+        group = conc if isinstance(conc, yaml.ScalarNode) else get(conc, "group")[1]
+        exprs = " ".join(m.group(1) for m in EXPR.finditer(scalar(group) or ""))
+        if re.search(r"\bgithub\s*(\.\s*job\b|\[\s*'job'\s*\])", exprs, re.I):
+            self.add(line_of(group), "R2.no-github-job",
+                     f"job {job_id}'s concurrency group must spell out {job_id}, not github.job: "
+                     "github.job is empty there, so every job would share one group")
         _, uses = get(job, "uses")
         _, steps = get(job, "steps")
         if uses is not None:

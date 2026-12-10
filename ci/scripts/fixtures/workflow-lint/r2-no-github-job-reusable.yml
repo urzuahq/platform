@@ -1,0 +1,17 @@
+name: reusable
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: ${{ github.workflow }}-${{ github['job'] }}-${{ strategy.job-index }}-${{ github.sha }}
+      cancel-in-progress: false
+    steps:
+      - run: make lint
