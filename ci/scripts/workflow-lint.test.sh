@@ -59,9 +59,12 @@ violates R2.job-concurrency r2-job-concurrency-index.yml
 violates R2.job-concurrency r2-job-concurrency-sha.yml
 violates R2.job-concurrency r2-job-concurrency-cancel.yml
 violates R2.job-concurrency r2-job-concurrency-ci.yml
-violates R2.job-concurrency r2-job-concurrency-job.yml
 violates R2.job-concurrency r2-job-concurrency-segment.yml
 violates R2.job-concurrency r2-job-concurrency-shared.yml
+violates R2.no-github-job r2-no-github-job.yml
+violates R2.no-github-job r2-no-github-job-reusable.yml --ci-workflow "$fx/clean.yml"
+expect 0 "a reusable workflow: github.job in a workflow-level group, the job id in a job's group" \
+  --ci-workflow "$fx/clean.yml" "$fx/workflow-concurrency-github-job.yml"
 violates R1.gate-job r1-gate-missing.yml
 violates R1.gate-job r1-gate-if.yml
 violates R1.gate-job r1-gate-needs.yml
