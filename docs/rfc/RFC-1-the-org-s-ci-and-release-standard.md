@@ -76,8 +76,8 @@ required check.
 **R2. Triggers and concurrency.** `ci.yml` runs on `pull_request` with types
 `[opened, synchronize, reopened]`, `merge_group`, and `push` with `branches: [main]`. No
 `workflow_dispatch`, no `edited`, no label types, and no `branches:` or `paths:` filter on
-`pull_request` or `merge_group`. No workflow-level concurrency. A job may set its own group, which
-spells out its job id as text, for a job `build`
+`pull_request` or `merge_group`. No workflow-level concurrency. A job may set its own group, in which
+the job id stands as its own literal piece between two expressions, for a job `build`
 `${{ github.workflow }}-build-${{ strategy.job-index }}-${{ github.event.pull_request.number || github.sha }}`,
 with `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`; the `ci` job sets none.
 `github.job` is empty inside a job's `concurrency`, so a group built from it is shared by every job in
