@@ -144,6 +144,7 @@ class Linter:
             self.add(line_of(k), "R2.workflow-concurrency",
                      "workflow-level concurrency must not be set; a job may set its own")
         _, jobs = get(self.root, "jobs")
+        seen = {}
         for job_id, _, job in items(jobs):
             k, conc = get(job, "concurrency")
             if k is None:
@@ -160,10 +161,15 @@ class Linter:
                 self.add(line_of(group or k), "R2.job-concurrency",
                          f"job {job_id}'s concurrency group must name strategy.job-index (or matrix.) "
                          "and github.sha, so shards and commits never share a group")
-            if re.search(r"\bgithub\.job\b", exprs) or job_id not in EXPR.sub("", text):
+            spelled = job_id in (piece.strip("-") for piece in EXPR.sub(" ", text).split())
+            if re.search(r"\bgithub\s*(\.\s*job\b|\[\s*'job'\s*\])", exprs, re.I) or not spelled:
                 self.add(line_of(group or k), "R2.job-concurrency",
-                         f"job {job_id}'s concurrency group must spell out {job_id} as text; "
+                         f"job {job_id}'s concurrency group must spell out {job_id} as text between its expressions; "
                          "github.job is empty there, so every job would share one group")
+            if text in seen:
+                self.add(line_of(group or k), "R2.job-concurrency",
+                         f"job {job_id}'s concurrency group is the same as job {seen[text]}'s")
+            seen.setdefault(text, job_id)
             if cancel is not None and norm(scalar(cancel) or "") not in JOB_CANCEL:
                 self.add(line_of(cancel), "R2.job-concurrency",
                          f"job {job_id}'s cancel-in-progress must be {JOB_CANCEL[0]}")
