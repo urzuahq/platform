@@ -32,3 +32,9 @@ both the pull request and the queue. macOS runs on `main`, nightly and at releas
   urzuahq.github.io do the same. Evidence: one pull request merged through each queue.
 - A status-page Merge card takes a pull request through a queue end to end. Evidence: the card and
   the merged pull request.
+
+> **Revision log**
+>
+> | Date | Change | Class |
+> |---|---|---|
+> | 2026-12-10 | Status moves from Planned to InProgress, with Target 2026-12-18 and Priority P1. Platform's part has shipped: RFC-1's amendment (PR 43), the shared units (PR 45), tag v0.11.0 at 736dd7e, the template re-pin (PR 50), and platform's merge queue and auto-merge on its main ruleset (todo 2897); the other repositories' rollout is left, urzua's first (urzua PR 800). **Why:** as MILE-3's row: the 2026-12-09 check-in and the 2026-12-10 push, under decision 2607. | **structural** |
