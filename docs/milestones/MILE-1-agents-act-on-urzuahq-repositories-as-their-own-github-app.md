@@ -1,6 +1,6 @@
 ---
 Stable-Id: 01M8RC9N9T185H7JKTJ4EN68VF
-Status: Done
+Status: Shipped
 Date: 2026-12-01
 Author: beauwilliams
 Realized-by: test:agents/identity/identity.test.sh
