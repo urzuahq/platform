@@ -3,7 +3,8 @@
 # only when asked and readable, a shallow checkout or a missing base refused,
 # a gate that fails on blocking findings or a run that could not run, and a
 # change touching no record that passes only on garita's zero-exit no-op, and a
-# merge-group run that checks every record only.
+# merge-group run that checks the queued change against the queue's base, where
+# only the approval rule's findings are set aside.
 set -uo pipefail
 
 script="$(cd "$(dirname "$0")" && pwd)/records.sh"
@@ -33,6 +34,7 @@ git -C "$tmp/origin" -c user.name=t -c user.email=t@t commit -q --allow-empty -m
 git -C "$tmp/origin" -c user.name=t -c user.email=t@t commit -q --allow-empty -m two
 git clone -q "file://$tmp/origin" "$tmp/full"
 git clone -q --depth 1 "file://$tmp/origin" "$tmp/shallow"
+queue_base=$(git -C "$tmp/full" rev-parse HEAD~1)
 fail=0
 
 run() { # dir, then env assignments
@@ -68,19 +70,27 @@ expect 0 "an unreadable API runs without actors, for urzua to judge" "$got" "$al
 run "$tmp/full" BASE_REF=main ACTORS=true; got=$?
 expect 0 "actors without a pull request number write no actors file" "$got" "$all|run --trigger push --base origin/main records"
 
-run "$tmp/full" EVENT=merge_group BASE_REF=main ACTORS=true; got=$?
-expect 0 "a merge-group run checks every record only" "$got" "$all"
+queued="$all|run --trigger push --base $queue_base records"
 
-run "$tmp/full" EVENT=merge_group BASE_REF=nope; got=$?
-expect 0 "a merge-group run never reads the base" "$got" "$all"
+run "$tmp/full" EVENT=merge_group BASE_REF=main QUEUE_BASE="$queue_base" ACTORS=true PR_NUMBER=7; got=$?
+expect 0 "a merge-group run checks the queued change against the queue's base, with no actors" "$got" "$queued"
 
-run "$tmp/full" EVENT=merge_group BASE_REF=main ALL_EXIT=1; got=$?
-expect 1 "a merge-group run fails on blocking findings over every record" "$got" "$all"
+run "$tmp/full" EVENT=merge_group BASE_REF=nope QUEUE_BASE="$queue_base"; got=$?
+expect 0 "a merge-group run ignores the base branch name" "$got" "$queued"
 
-run "$tmp/full" EVENT=merge_group BASE_REF=main ALL_EXIT=2; got=$?
-expect 2 "a merge-group run that could not run is not a pass" "$got" "$all"
+run "$tmp/full" EVENT=merge_group BASE_REF=main; got=$?
+expect 2 "a merge-group run without the queue's base cannot judge" "$got" ""
 
-run "$tmp/shallow" EVENT=merge_group; got=$?
+run "$tmp/full" EVENT=merge_group QUEUE_BASE=0000000000000000000000000000000000000000; got=$?
+expect 2 "a queue base missing from the checkout is refused" "$got" ""
+
+run "$tmp/full" EVENT=merge_group QUEUE_BASE="$queue_base" ALL_EXIT=1; got=$?
+expect 1 "a merge-group run fails on blocking findings over every record" "$got" "$queued"
+
+run "$tmp/full" EVENT=merge_group QUEUE_BASE="$queue_base" ALL_EXIT=2; got=$?
+expect 2 "a merge-group run that could not run is not a pass" "$got" "$queued"
+
+run "$tmp/shallow" EVENT=merge_group QUEUE_BASE="$queue_base"; got=$?
 expect 2 "a merge-group run refuses a shallow checkout" "$got" ""
 
 run "$tmp/full" EVENT=pull_request BASE_REF=main; got=$?
@@ -124,6 +134,30 @@ expect 1 "urzua exiting non-zero and examining nothing fails the gate" "$got" "$
 
 run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON='not json' ALL_JSON="$seen"; got=$?
 expect 1 "an unreadable report on the change fails the gate" "$got" "$both"
+
+risk='{"severity":"error","rule":"risk","message":"the protected class requires records, which failed"}'
+transition='{"severity":"error","rule":"urzua/status.transition-allowed","message":"Planned to Accepted is not allowed"}'
+
+run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON="{\"findings\":[$decider,$risk]}" ALL_JSON="$seen"; got=$?
+expect 1 "on a pull request the approval rule fails the gate" "$got" "$both"
+
+run "$tmp/full" EVENT=merge_group QUEUE_BASE="$queue_base" BASE_EXIT=1 BASE_JSON="{\"findings\":[$decider,$risk]}" ALL_JSON="$seen"; got=$?
+expect 0 "in the queue the approval rule alone does not fail the gate" "$got" "$queued"
+
+run "$tmp/full" EVENT=merge_group QUEUE_BASE="$queue_base" BASE_EXIT=1 BASE_JSON="{\"findings\":[$transition]}" ALL_JSON="$seen"; got=$?
+expect 1 "in the queue a forbidden transition across the queued change fails the gate" "$got" "$queued"
+
+run "$tmp/full" EVENT=merge_group QUEUE_BASE="$queue_base" BASE_EXIT=1 BASE_JSON="{\"findings\":[$decider,$transition,$risk]}" ALL_JSON="$seen"; got=$?
+expect 1 "in the queue a forbidden transition beside the approval rule fails the gate" "$got" "$queued"
+
+run "$tmp/full" EVENT=merge_group QUEUE_BASE="$queue_base" BASE_EXIT=1 BASE_JSON="{\"findings\":[$risk]}" ALL_JSON="$seen"; got=$?
+expect 1 "in the queue an unmet class with no approval finding fails the gate" "$got" "$queued"
+
+run "$tmp/full" EVENT=merge_group QUEUE_BASE="$queue_base" BASE_EXIT=2 BASE_JSON="{\"findings\":[$decider]}" ALL_JSON="$seen"; got=$?
+expect 2 "in the queue a run that could not run is not set aside" "$got" "$queued"
+
+run "$tmp/full" EVENT=merge_group QUEUE_BASE="$queue_base" BASE_EXIT=1 BASE_JSON="{\"findings\":[$noop]}" ALL_JSON="$seen"; got=$?
+expect 0 "in the queue a change touching no record passes when every record was checked" "$got" "$queued"
 
 run "$tmp/shallow" BASE_REF=main; got=$?
 expect 2 "a shallow checkout is refused before garita runs" "$got" ""
