@@ -58,8 +58,8 @@ jobs:
           persist-credentials: false
       - run: make ci
 
-  # In the merge queue the records action checks the queued change against the
-  # queue's base; the approval rule is judged on the pull request.
+  # In the merge queue the records action checks every record only; the
+  # approval rule over the change is judged on the pull request.
   records:
     runs-on: ubuntu-latest
     timeout-minutes: 10

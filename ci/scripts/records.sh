@@ -3,15 +3,15 @@
 # as `urzua check` over every record and, with a base branch, as
 # `urzua check --base origin/<base>` over the change, with the pull request's
 # actors when asked. Both reports are printed; either failing fails the gate.
-# A merge-group run checks the queued change against the queue's base commit,
-# so the diff rules, status.transition-allowed among them, judge every pull
-# request ahead in the queue together. The approval rule needs one pull
-# request's actors and is judged on each pull request at its head, so there its
-# findings alone do not fail the gate.
+# A merge-group run checks the queued pull request's change against its parent
+# in the group, the commit holding `main` and every pull request ahead of it, so
+# the diff rules, status.transition-allowed among them, judge it as it will land.
+# The approval rule needs one pull request's actors and is judged on each pull
+# request at its head, so there its findings alone do not fail the gate.
 #
 #   EVENT     the event name
 #   BASE_REF  the base branch name, empty on a push; a merge-group run ignores it
-#   QUEUE_BASE  merge_group.base_sha, the commit a merge-group run is measured against
+#   QUEUE_BASE  merge_group.base_sha, which must be an ancestor of that parent
 #   CHECK     the garita check that runs urzua (default records)
 #   ACTORS    "true" writes the actors file for diff.decider-required
 #   OUT       where the reports and the actors file go, outside the checkout
@@ -30,8 +30,8 @@ queue=""
 base_arg=""
 if [ "${EVENT:-}" = merge_group ]; then
   queue=1
-  base_arg="${QUEUE_BASE:-}"
-  [ -n "$base_arg" ] || { echo "records: a merge-group run needs QUEUE_BASE, the queue's base commit" >&2; exit 2; }
+  [ -n "${QUEUE_BASE:-}" ] || { echo "records: a merge-group run needs QUEUE_BASE, the queue's base commit" >&2; exit 2; }
+  base_arg="HEAD^1"
 elif [ -n "${BASE_REF:-}" ]; then
   base_arg="origin/$BASE_REF"
 fi
@@ -46,9 +46,14 @@ if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
   echo "records: the checkout is shallow, so drift cannot see history; use actions/checkout with fetch-depth: 0" >&2
   exit 2
 fi
-if [ -n "$queue" ] && ! git rev-parse --verify --quiet "$base_arg^{commit}" >/dev/null; then
-  echo "records: the queue's base commit $base_arg is not in the checkout; use actions/checkout with fetch-depth: 0" >&2
-  exit 2
+if [ -n "$queue" ]; then
+  if ! parent=$(git rev-parse --verify --quiet "HEAD^1^{commit}") \
+    || ! git rev-parse --verify --quiet "$QUEUE_BASE^{commit}" >/dev/null \
+    || ! git merge-base --is-ancestor "$QUEUE_BASE" "$parent"; then
+    echo "records: the queue's base commit $QUEUE_BASE is not an ancestor of HEAD^1 in the checkout; use actions/checkout with fetch-depth: 0" >&2
+    exit 2
+  fi
+  base_arg="$parent"
 fi
 if [ -z "$queue" ] && [ -n "$base_arg" ] && ! git rev-parse --verify --quiet "refs/remotes/$base_arg^{commit}" >/dev/null; then
   echo "records: base branch $base_arg is not in the checkout; use actions/checkout with fetch-depth: 0" >&2
@@ -62,11 +67,12 @@ only_empty() {
 }
 
 # Exits 0 when the report's blocking findings are only the approval rule's, and
-# garita's verdict that the class went unmet because of them.
+# garita's verdict that the class went unmet because this check failed.
 only_approval() {
-  jq -e '[.findings[]? | select(.severity == "error")]
+  jq -e --arg check "$check" '[.findings[]? | select(.severity == "error")]
     | length > 0 and any(.rule == "urzua/diff.decider-required")
-      and all(.rule == "urzua/diff.decider-required" or .rule == "risk")' "$1" >/dev/null 2>&1
+      and all(.rule == "urzua/diff.decider-required"
+        or (.rule == "risk" and (.message | test("requires `" + $check + "`, which failed, so the class is not met$"))))' "$1" >/dev/null 2>&1
 }
 
 codes=()
