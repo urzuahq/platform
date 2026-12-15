@@ -2,7 +2,7 @@
 Stable-Id: 01M9DBR291KJ0ZJ98RXG727795
 Status: InProgress
 Target: 2026-12-18
-Priority: P1
+Priority: P0
 Date: 2026-12-09
 Author: beauwilliams
 ---
@@ -38,3 +38,4 @@ both the pull request and the queue. macOS runs on `main`, nightly and at releas
 > | Date | Change | Class |
 > |---|---|---|
 > | 2026-12-10 | Status moves from Planned to InProgress, with Target 2026-12-18 and Priority P1. Platform's part has shipped: RFC-1's amendment (PR 43), the shared units (PR 45), tag v0.11.0 at 736dd7e, the template re-pin (PR 50), and platform's merge queue and auto-merge on its main ruleset (todo 2897); the other repositories' rollout is left, urzua's first (urzua PR 800). **Why:** the org roadmap check-in of 2026-12-09 and central's push of 2026-12-10 asked each domain to bring Status and targets in line with reality, and the target dates are the ones that check-in reported; the move is agent-mergeable under decision 2607 (the maintainer on the status page, 2026-12-10: "a: extend 2401 to all domains, always-you list as written"), whose always-the-maintainer list names, of record Status changes, only "records' Status changes to Accepted"; every other change merges after green CI and a second agent's review. | **structural** |
+> | 2026-12-15 | Priority moves from P1 to P0, the repository's headline; Target stays 2026-12-18. The rollout pull requests have merged in every repository (garita 171, urzua 800, agent-cli-kit 69, decision-agent-kit 109, podio 94, urzuahq.github.io 77), and platform PR 59 went through its queue from a status-page Merge card. Left: the merge queue on the other six repositories' `main` rulesets, which only the maintainer changes, then one pull request through each queue. **Why:** central's roadmap convention of 2026-12-15 (P0 = this week, at most three per repository, the first the headline). | **structural** |
