@@ -60,10 +60,13 @@ if [ -z "$queue" ] && [ -n "$base_arg" ] && ! git rev-parse --verify --quiet "re
   exit 2
 fi
 
-# Exits 0 when every blocking finding in the report is garita's zero-exit no-op.
+# Exits 0 when every blocking finding in the report is garita's zero-exit no-op,
+# or its verdict that the class went unmet because this check examined nothing.
 only_empty() {
-  jq -e '[.findings[]? | select(.severity == "error")]
-    | length > 0 and all(.rule == "no-op" and (.message | endswith("examined nothing")) and (.message | contains("exited with code") | not))' "$1" >/dev/null 2>&1
+  jq -e --arg check "$check" '[.findings[]? | select(.severity == "error")]
+    | length > 0 and any(.rule == "no-op")
+      and all((.rule == "no-op" and (.message | endswith("examined nothing")) and (.message | contains("exited with code") | not))
+        or (.rule == "risk" and (.message | test("requires `" + $check + "`, which examined nothing, so the class is not met$"))))' "$1" >/dev/null 2>&1
 }
 
 # Exits 0 when the report's blocking findings are only the approval rule's, and

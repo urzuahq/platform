@@ -130,6 +130,20 @@ both="$all|run --trigger push --base origin/main records"
 run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON="{\"findings\":[$noop]}" ALL_JSON="$seen"; got=$?
 expect 0 "a change touching no record passes when every record was checked" "$got" "$both"
 
+# shellcheck disable=SC2016 # garita's message quotes names in literal backticks
+noop_risk='{"severity":"error","rule":"risk","message":"the `guarded` class requires `records`, which examined nothing, so the class is not met"}'
+# shellcheck disable=SC2016 # garita's message quotes names in literal backticks
+other_noop_risk='{"severity":"error","rule":"risk","message":"the `guarded` class requires `scripts`, which examined nothing, so the class is not met"}'
+
+run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON="{\"findings\":[$noop,$noop_risk]}" ALL_JSON="$seen"; got=$?
+expect 0 "a change touching no record passes with garita's unmet-class verdict for this check" "$got" "$both"
+
+run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON="{\"findings\":[$noop,$other_noop_risk]}" ALL_JSON="$seen"; got=$?
+expect 1 "an unmet class for another check beside the no-op fails the gate" "$got" "$both"
+
+run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON="{\"findings\":[$noop_risk]}" ALL_JSON="$seen"; got=$?
+expect 1 "an unmet-class verdict with no no-op finding fails the gate" "$got" "$both"
+
 run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON="{\"findings\":[$noop]}" ALL_JSON='{"examined":{"files":0},"findings":[]}'; got=$?
 expect 1 "an empty change still fails when the run over every record examined nothing" "$got" "$both"
 
