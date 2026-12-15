@@ -145,7 +145,9 @@ expect 1 "urzua exiting non-zero and examining nothing fails the gate" "$got" "$
 run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON='not json' ALL_JSON="$seen"; got=$?
 expect 1 "an unreadable report on the change fails the gate" "$got" "$both"
 
+# shellcheck disable=SC2016 # garita's message quotes names in literal backticks
 risk='{"severity":"error","rule":"risk","message":"the `protected` class requires `records`, which failed, so the class is not met"}'
+# shellcheck disable=SC2016 # garita's message quotes names in literal backticks
 other_risk='{"severity":"error","rule":"risk","message":"the `protected` class requires `scripts`, which failed, so the class is not met"}'
 transition='{"severity":"error","rule":"urzua/status.transition-allowed","message":"Planned to Accepted is not allowed"}'
 
