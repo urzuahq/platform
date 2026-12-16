@@ -1,0 +1,18 @@
+page:
+  merge: true
+  accept:
+    check: "urzua check {record}"
+  apply: true
+gates:
+  claude-strict:
+    trigger: {mode: none}
+    result: {review_by: "claude[bot]"}
+    when: {classes: [protected, guarded]}
+    timeout: 45m
+    unavailable: block
+  claude:
+    trigger: {mode: none}
+    result: {review_by: "claude[bot]"}
+    when: {classes: [core], code_only: true}
+    timeout: 45m
+    unavailable: proceed
