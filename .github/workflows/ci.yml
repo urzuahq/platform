@@ -91,7 +91,7 @@ jobs:
           persist-credentials: false
       - uses: ./ci/actions/install-garita
       - uses: ./ci/actions/install-urzua
-      # In the merge queue the action checks every record only (decision 1904).
+      # In the merge queue the action checks each pull request against its parent in the group.
       - uses: ./ci/actions/records
         with:
           base-ref: ${{ github.base_ref }}
