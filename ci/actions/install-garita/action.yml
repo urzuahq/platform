@@ -9,18 +9,18 @@ description: >-
 runs:
   using: composite
   steps:
-    - name: install garita 0.6.1 (pinned, checksummed)
+    - name: install garita 0.6.3 (pinned, checksummed)
       shell: bash
       run: |
         set -euo pipefail
-        version=0.6.1
+        version=0.6.3
         case "$RUNNER_OS-$RUNNER_ARCH" in
           Linux-X64)
             target=x86_64-unknown-linux-gnu
-            sha256=1d432938ca7cf3c935838503711a615ec2cc75724535707d2dffd2287257d9d2 ;;
+            sha256=b98cf3bbe3f82916b569d1e3346fd45586addc8156cafe84324cdce19511a6c1 ;;
           macOS-ARM64)
             target=aarch64-apple-darwin
-            sha256=65e09ec45aaf8e4f6f4d7130fc07849e9e61072fbaf1b4ecbb39e0e25326836d ;;
+            sha256=ec647b88738e923d8303def8206b01b1307b9c92c004429a5ca61539ffc5d5be ;;
           *) echo "install-garita: no pinned build for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
         esac
         mkdir -p "$RUNNER_TEMP/garita" && cd "$RUNNER_TEMP/garita"
