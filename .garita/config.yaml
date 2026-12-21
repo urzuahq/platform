@@ -13,10 +13,12 @@ schema_version: 1
 # - .garita/config.yaml, .github/CODEOWNERS: they hold this list. Without them
 #   one agent-merged change could drop a path below, and the next could change
 #   that path with no person.
-# - .github/workflows/*release*: the workflows that cut releases. A tag or
-#   published artifact can't be recalled. Other workflows merge once every
-#   required check is green on the head and an independent agent has reviewed
-#   that exact head, named in the PR (decision 4104).
+# - .github/workflows/*release* (and *Release*, *RELEASE*): the workflows that
+#   cut releases. A tag or published artifact can't be recalled. Other
+#   workflows merge once every required check is green on the head and an
+#   independent agent has reviewed that exact head, named in the PR (decision
+#   4104). garita itself still holds all of .github/workflows/** protected
+#   (a built-in floor this list can't lower).
 # - ci/**/*release*, ci/**/*secret*, ci/actions/homebrew-bump/**: release,
 #   secret and publish config. A tag or published artifact can't be recalled,
 #   and a leaked secret stays leaked.
@@ -33,6 +35,8 @@ risk:
   default: guarded
   protected:
     - ".github/workflows/*release*"
+    - ".github/workflows/*Release*"
+    - ".github/workflows/*RELEASE*"
     - ".github/CODEOWNERS"
     - ".garita/config.yaml"
     - "ci/**/*release*"
