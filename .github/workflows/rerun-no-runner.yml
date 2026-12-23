@@ -1,0 +1,34 @@
+name: re-run jobs that got no runner
+
+# GitHub cancels a job that no hosted runner picks up, which leaves main red
+# with nothing wrong (MILE-6). This runs main's copy of the action and nothing
+# from the run it looks at.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    concurrency:
+      group: rerun-no-runner-${{ github.event.workflow_run.id }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ci
+      - uses: ./ci/actions/rerun-no-runner
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          max-attempts: "10"
