@@ -1,7 +1,9 @@
 # The protected paths of .garita/config.yaml, which says why each is kept: the
 # maintainer reviews any change to them. Every other path has no owner and
 # merges without a person (decision 2607).
-/.github/workflows/  @beauwilliams
+/.github/workflows/*release* @beauwilliams
+/.github/workflows/*Release* @beauwilliams
+/.github/workflows/*RELEASE* @beauwilliams
 /.github/CODEOWNERS  @beauwilliams
 /.garita/config.yaml @beauwilliams
 /ci/**/*release*     @beauwilliams

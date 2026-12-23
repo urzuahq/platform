@@ -1,10 +1,10 @@
 schema_version: 1
 
 # Only the maintainer's always-them list needs a person (decision 2607, which
-# narrows decision 2403's RFC-56 list): the workflows that gate merges and
-# releases, release, secret and publish config, and the records gate. Every
-# other change, config and CODEOWNERS included, merges once CI is green and a
-# second agent has reviewed its head. An RFC moving to Accepted stays the
+# narrows decision 2403's RFC-56 list, and decisions 4104 and 4749, which leave
+# non-release workflows to agents): release workflows, release, secret and
+# publish config, and the records gate. Every other change merges once CI is
+# green and a second agent has reviewed its head. An RFC moving to Accepted stays the
 # maintainer's through urzua's rfc gate. .github/CODEOWNERS names the
 # maintainer on exactly the protected paths.
 #
@@ -12,8 +12,12 @@ schema_version: 1
 # - .garita/config.yaml, .github/CODEOWNERS: they hold this list. Without them
 #   one agent-merged change could drop a path below, and the next could change
 #   that path with no person.
-# - .github/workflows/**: the workflows that gate merges and releases; a change
-#   can switch off the checks that would show it.
+# - .github/workflows/*release* (and *Release*, *RELEASE*): the workflows that
+#   cut releases. A tag or published artifact can't be recalled. Other
+#   workflows merge once every required check is green on the head and an
+#   independent agent has reviewed that exact head, named in the PR (decisions
+#   4104 and 4749). garita protects all of .github/workflows/** unless
+#   release_builtin names it, as it does below.
 # - ci/**/*release*, ci/**/*secret*, ci/actions/homebrew-bump/**: release,
 #   secret and publish config. A tag or published artifact can't be recalled,
 #   and a leaked secret stays leaked.
@@ -28,8 +32,11 @@ risk:
     - { name: guarded, approvals: 0 }
     - { name: protected, approvals: 1, author_counts: false }
   default: guarded
+  release_builtin: [".github/workflows/**"]
   protected:
-    - ".github/workflows/**"
+    - ".github/workflows/*release*"
+    - ".github/workflows/*Release*"
+    - ".github/workflows/*RELEASE*"
     - ".github/CODEOWNERS"
     - ".garita/config.yaml"
     - "ci/**/*release*"
