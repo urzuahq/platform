@@ -1,0 +1,32 @@
+name: re-run jobs that got no runner
+description: >-
+  Re-runs the jobs of a completed workflow run that GitHub cancelled because no
+  hosted runner picked them up, with the jobs that need them, and waits for the
+  outcome. Leaves the run alone when any job was cancelled for another reason,
+  and re-runs a failed job only when it needs the one that got no runner. Call
+  it from a `workflow_run: completed` workflow with a `timeout-minutes`; its job
+  needs `actions: write` and `checks: read`.
+
+inputs:
+  run-id:
+    description: The completed run, `github.event.workflow_run.id`.
+    required: true
+  max-attempts:
+    description: >-
+      The attempts the run may have in total, the first one included. Each
+      re-run recovers one job.
+    required: false
+    default: "5"
+
+runs:
+  using: composite
+  steps:
+    - name: re-run the jobs that got no runner
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        RUN_ID: ${{ inputs.run-id }}
+        MAX_ATTEMPTS: ${{ inputs.max-attempts }}
+        RERUN: ${{ github.action_path }}/../../scripts/rerun-no-runner.sh
+      run: '"$RERUN"'
