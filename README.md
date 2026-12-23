@@ -100,6 +100,8 @@ jobs:
 - The `publish release` lines fit a release that is published by merging a pull request from the
   `release` branch (R7). They have not recovered a real release yet, so check the first one.
 - The file takes effect once it is on the default branch.
+- Merge queue runs are left out on purpose: a failed run has already put its pull request out of the
+  queue, so a re-run can't bring it back. Keep macOS jobs out of the queue (R13).
 - Each attempt recovers one job, so a run that lost several needs an attempt for each.
 - Give pull requests that aren't releases a concurrency group of their own in `publish release`.
   GitHub keeps one waiting run per group, so a long recovery could otherwise drop a waiting release.
