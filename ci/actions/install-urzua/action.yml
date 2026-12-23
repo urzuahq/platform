@@ -10,18 +10,18 @@ description: >-
 runs:
   using: composite
   steps:
-    - name: install urzua 0.4.26 (pinned, checksummed)
+    - name: install urzua 0.5.0 (pinned, checksummed)
       shell: bash
       run: |
         set -euo pipefail
-        version=0.4.26
+        version=0.5.0
         case "$RUNNER_OS-$RUNNER_ARCH" in
           Linux-X64)
             target=x86_64-unknown-linux-gnu
-            sha256=2ddcb4772f58fca47206bcb7e3b43053240ad914ffdb038abba3a33000a59131 ;;
+            sha256=b7d480c53bae1ca996b6cf8cf8d55aff05ab76af0e0f24f789aafeca72bae4e9 ;;
           macOS-ARM64)
             target=aarch64-apple-darwin
-            sha256=6f92d4245193bb12f526eedf8327d38cf43a5cf5213a5e1cc8502b3a034a1b3f ;;
+            sha256=1d95c169ca27ce8439b815028bc5d3dfb69144c4d916454cc146441d88576ef4 ;;
           *) echo "install-urzua: no pinned build for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
         esac
         mkdir -p "$RUNNER_TEMP/urzua" && cd "$RUNNER_TEMP/urzua"

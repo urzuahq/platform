@@ -7,6 +7,7 @@ export PYTHON ?= python3
 
 scripts-test:
 	ci/scripts/ci-gate.test.sh
+	ci/scripts/rerun-no-runner.test.sh
 	ci/scripts/workflow-lint.test.sh
 	ci/scripts/pyyaml-pin.test.sh
 	ci/scripts/tool-pins.test.sh

@@ -14,6 +14,7 @@ must do, what is shared from here, and how a project adopts it.
 | `ci/actions/changes` | action | Which lane a run takes, fast on a pull request and full in the merge queue and on `main`, with the changed files and touched Cargo packages (R13) |
 | `ci/actions/changeset` | action | A pull request touching a release path adds a changeset or carries `no-changeset` (R6) |
 | `ci/actions/agent-cli-contract` | action | Checks a tool against the agent CLI contract and its conformance runner (R11) |
+| `ci/actions/rerun-no-runner` | action | Re-runs a job GitHub cancelled because no hosted runner picked it up, up to five attempts; a run in which anything was cancelled for another reason is left alone (MILE-6) |
 | `ci/actions/rust-tests` | action | A Rust workspace's nextest suite and doctests under the leak guard, one shard or all (R13, R14) |
 | `.github/workflows/rust.yml` | reusable workflow | A Rust workspace's lint, build and test jobs with `shards`, `mode` and `packages` inputs, under one `result` job (R1, R13, R14) |
 | `.github/workflows/claude-review.yml` | reusable workflow | A pull-request review by Claude, posted as `claude[bot]` for orch's `claude` gates; needs the `CLAUDE_CODE_OAUTH_TOKEN` secret |
