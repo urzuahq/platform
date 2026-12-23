@@ -42,9 +42,9 @@ case "$method $path" in
     case "$phase" in
       stale) n=$((n - 1)); echo busy > "$STATE/phase" ;;
       busy) status=in_progress; echo ending > "$STATE/phase" ;;
-      ending) echo done > "$STATE/phase" ;;
+      ending) echo "done" > "$STATE/phase" ;;
     esac
-    jq -n --arg s "$status" --argjson n "$n" '{status: $s, run_attempt: $n}' | jq -r "$filter" ;;
+    jq -n --arg s "$status" --argjson n "$n" --arg c "$(cat "$STATE/conclusion-$n" 2>/dev/null || echo failure)" '{status: $s, run_attempt: $n, conclusion: $c}' | jq -r "$filter" ;;
   "GET repos/o/r/actions/runs/7/jobs?filter=all&per_page=100")
     [ "$phase" = done ] || { echo "fake gh: jobs read before the attempt completed" >&2; exit 98; }
     [ -e "$STATE/jobs.json" ] || exit 1
@@ -58,10 +58,12 @@ esac
 GH
 chmod +x "$tmp/bin/gh"
 
+# A copy keeps its completion time; one that never started gets a new start time.
 job() { # attempt id name conclusion runner-id step-count [ran-in-attempt]
   jq -n --argjson a "$1" --argjson id "$2" --arg name "$3" --arg c "$4" --argjson r "$5" --argjson s "$6" --arg ran "${7:-$1}" \
     '{run_attempt: $a, id: $id, name: $name, conclusion: $c, runner_id: $r, steps: [range($s) | {}],
-      started_at: "start-\($ran)", completed_at: "end-\($ran)"}' >> "$STATE/jobs.json"
+      started_at: (if $r == 0 or $r == null then "start-\($a)" else "start-\($ran)" end),
+      completed_at: "end-\($ran)"}' >> "$STATE/jobs.json"
 }
 annotate() { # id message
   jq -n --arg m "$2" '[{message: $m}]' > "$STATE/ann-$1.json"
@@ -72,7 +74,7 @@ lost_job() { job "$1" "$2" "$3" cancelled 0 0; annotate "$2" "$lost"; }
 case_named() {
   desc="$1"
   STATE="$(mktemp -d "$tmp/state.XXXX")"; export STATE
-  echo 1 > "$STATE/attempt"; echo done > "$STATE/phase"; : > "$STATE/reruns"
+  echo 1 > "$STATE/attempt"; echo "done" > "$STATE/phase"; : > "$STATE/reruns"
 }
 expect() { # want-exit want-reruns(space separated)
   local got reruns
@@ -139,6 +141,14 @@ expect 0 ""
 case_named "a lost job stays put when another queued job was cancelled"
 lost_job 1 11 mac; job 1 12 build cancelled 0 0
 expect 0 ""
+
+case_named "a lost job stays put when the run itself was cancelled"
+lost_job 1 11 mac; job 1 12 build failure 5 3; echo cancelled > "$STATE/conclusion-1"
+expect 0 ""
+
+case_named "a run cancelled during a re-run is not re-run again"
+lost_job 1 11 mac; lost_job 2 21 mac; echo cancelled > "$STATE/conclusion-2"
+expect 0 "11"
 
 case_named "a skipped job is not re-run"
 job 1 11 release skipped null 0; annotate 11 "$lost"
