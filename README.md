@@ -58,6 +58,52 @@ jobs:
 The secret is the organization's. When a review fails, "Re-run with debug logging" prints
 Claude's output.
 
+### Re-running a job that got no runner
+
+GitHub cancels a job that no hosted macOS runner picks up, which leaves a run red with nothing
+wrong, or a release without its files. A repository with macOS jobs adds
+`.github/workflows/rerun-no-runner.yml`:
+
+```yaml
+name: re-run jobs that got no runner
+on:
+  workflow_run:
+    workflows: [ci, full, publish release]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  rerun:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event.workflow_run.event) ||
+      (github.event.workflow_run.name == 'publish release' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_branch == 'release'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    concurrency:
+      group: rerun-no-runner-${{ github.event.workflow_run.id }}
+      cancel-in-progress: false
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - uses: urzuahq/platform/ci/actions/rerun-no-runner@31187667b4e3c769b1559b33d738f410adb7f0ea # v0.11.5
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          max-attempts: "10"
+```
+
+- `workflows` lists the repository's own workflow names. Leave out any without a macOS job.
+- The `publish release` lines fit a release that is published by merging a pull request from the
+  `release` branch (R7). They have not recovered a real release yet, so check the first one.
+- The file takes effect once it is on the default branch.
+- Each attempt recovers one job, so a run that lost several needs an attempt for each.
+- Give pull requests that aren't releases a concurrency group of their own in `publish release`.
+  GitHub keeps one waiting run per group, so a long recovery could otherwise drop a waiting release.
+
 ## Working here
 
 `make ci` runs shellcheck and every planted-violation test. `make presubmit` runs the fast path
