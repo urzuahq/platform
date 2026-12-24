@@ -78,6 +78,7 @@ move_submodule() {
   git commit -q -m move
   mkdir -p src/s
 }
+shadow_base() { git tag origin/main pr; }
 cut_history() { git checkout -q --orphan alone && git commit -q -m alone; }
 drop_origin_ref() { git update-ref -d refs/remotes/origin/main; }
 
@@ -95,6 +96,7 @@ expect 1 "a modified fragment is not an added one" "knope document-change" touch
 expect 1 "a fragment in a subdirectory does not count" "knope document-change" touch_src_nested_md "$rp"
 expect 1 "a comment line is not a prefix, a real one still is" "src/" touch_src '# docs/\n\nsrc/\n'
 expect 1 "a moved submodule in a release path that the settings ignore" "src/" move_submodule "$rp"
+expect 1 "a tag that takes the base branch's name does not hide the change" "src/" touch_src "$rp" "" "" shadow_base
 expect 2 "gh failing" "could not read the labels" touch_src "$rp" "" 1
 expect 0 "gh is not called when no release path is touched" "no release path touched" touch_docs "$rp" "" 1
 expect 0 "origin/<base> missing is fetched" "no release path touched" touch_docs "$rp" "" "" drop_origin_ref

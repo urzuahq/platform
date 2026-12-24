@@ -29,9 +29,10 @@ if ! git rev-parse --verify --quiet "refs/remotes/origin/$base^{commit}" >/dev/n
   git rev-parse --verify --quiet "refs/remotes/origin/$base^{commit}" >/dev/null \
     || die "cannot resolve origin/$base"
 fi
-git merge-base "origin/$base" HEAD >/dev/null \
+git merge-base "refs/remotes/origin/$base" HEAD >/dev/null \
   || die "origin/$base and HEAD share no history here, so the change cannot be listed; use actions/checkout with fetch-depth: 0"
-range="origin/$base...HEAD"
+# A full ref, since a tag or a branch can also be called origin/<base>.
+range="refs/remotes/origin/$base...HEAD"
 
 # --no-renames lists both sides of a rename, so a move out of a release path counts.
 # A repository's settings can leave a submodule out of a diff, so ask for them.
