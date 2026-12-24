@@ -13,7 +13,8 @@ The App is installed on every urzuahq repository.
 | Pull requests | write | opening, updating and commenting on pull requests |
 | Workflows | write | changes under `.github/workflows/` |
 | Issues | write | filing and linking issues |
-| Actions, Checks, Commit statuses | read | CI results and logs |
+| Actions | write | re-running CI jobs |
+| Checks, Commit statuses | read | CI results and logs |
 | Metadata | read | required by GitHub |
 
 It has no administration, secrets, environments, members or organization permission, so it
@@ -29,7 +30,8 @@ Apps of RFC-1 R7 are separate and never on the devbox.
 - `git-credential-urzuahq-agents` is a git credential helper. It answers only for
   `https://github.com/urzuahq/<repo>`, with a token for that one repository; git asks the next
   helper for anything else.
-- `gh-agent <args>` runs `gh` with a token for the current checkout's urzuahq repository.
+- `gh-agent <args>` runs `gh` with a token for the current checkout's urzuahq repository. It stops
+  with an error while the agents' git config names any credential helper but the App's.
 - `identity.test.sh` holds the planted cases: a throwaway key, and a stub GitHub that checks the
   signature.
 
@@ -55,6 +57,7 @@ them can mint for every repository the App is installed on.
    ```
    [credential "https://github.com"]
    	useHttpPath = true
+   	helper =
    	helper = /path/to/git-credential-urzuahq-agents
    [url "https://github.com/"]
    	insteadOf = git@github.com:
@@ -72,6 +75,11 @@ them can mint for every repository the App is installed on.
    rewritten to HTTPS and SSH itself is disabled, so an agent's push never uses the
    maintainer's token or SSH key. A failed mint fails the push instead of prompting. `<id>` is
    the bot account's id, from `gh api /users/urzuahq-agents%5Bbot%5D --jq .id`.
+
+   Never run `gh auth setup-git` or `gh auth login` with this config active: `gh` replaces the
+   helper with its own login, and every push after that is recorded as the maintainer's. A read-only
+   file doesn't stop it. `gh-agent` refuses both commands and checks the file on every run. To see who
+   pushed, read `gh-agent api "repos/urzuahq/<repo>/activity"`.
 
    Each commit carries a `Requested-by:` trailer naming the person who directed the agent
    (garita RFC-5 §3).

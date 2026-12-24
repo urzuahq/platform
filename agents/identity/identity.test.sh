@@ -9,6 +9,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 fail=0
+export URZUAHQ_AGENTS_GITCONFIG="$tmp/no-gitconfig"
 
 ok() { echo "  ok    $1"; }
 bad() { echo "  FAIL  $1"; fail=1; }
@@ -153,6 +154,39 @@ ga() { (cd "$1" && shift && PATH="$tmp/bin:$PATH" STUB_DIR="$tmp" URZUAHQ_AGENTS
 [ "$(cat "$tmp/minted")" = urzua ] && ok "gh-agent: --repo= as a URL, any case" || bad "gh-agent --repo= ($(cat "$tmp/minted"))"
 : > "$tmp/minted"; GH_AGENT_REPOS="garita platform" ga "$tmp/repo" api x >/dev/null
 [ "$(cat "$tmp/minted")" = "garita platform" ] && ok "gh-agent: GH_AGENT_REPOS names the scope" || bad "gh-agent GH_AGENT_REPOS ($(cat "$tmp/minted"))"
+
+gc="$tmp/gitconfig"
+helper_config() { # helper values, one per argument
+  local h
+  printf '[credential "https://github.com"]\n\tuseHttpPath = true\n' > "$gc"
+  for h in "$@"; do printf '\thelper = %s\n' "$h" >> "$gc"; done
+}
+guarded() { # want-exit description gh-args...
+  local want="$1" desc="$2" got; shift 2
+  : > "$tmp/minted"
+  URZUAHQ_AGENTS_GITCONFIG="$gc" ga "$tmp/repo" "$@" >/dev/null 2>"$tmp/err"; got=$?
+  if [ "$got" -eq "$want" ] && { [ "$want" -eq 0 ] || { [ -s "$tmp/err" ] && [ ! -s "$tmp/minted" ]; }; }; then ok "gh-agent: $desc"
+  else bad "gh-agent: $desc (want exit $want, got $got; $(cat "$tmp/err"))"; fi
+}
+helper_config "" "$here/git-credential-urzuahq-agents"
+guarded 0 "the App's helper after a reset is accepted" pr list
+helper_config "" "!/usr/bin/gh auth git-credential"
+guarded 2 "gh's own helper is refused" pr list
+helper_config "" "$here/git-credential-urzuahq-agents" "!/usr/bin/gh auth git-credential"
+guarded 2 "gh's helper beside the App's is refused" pr list
+helper_config "" "$here/git-credential-urzuahq-agents"
+printf '[credential]\n\thelper = store\n' >> "$gc"
+guarded 2 "a helper for every host is refused" pr list
+helper_config
+guarded 2 "a config with no helper is refused" pr list
+echo '[broken' > "$gc"
+guarded 2 "an unreadable config is refused" pr list
+helper_config "" "$here/git-credential-urzuahq-agents"
+guarded 2 "auth setup-git is refused" auth setup-git
+guarded 2 "auth login is refused" auth login
+guarded 0 "auth status still runs" auth status
+rm -f "$gc"
+guarded 0 "a host with no agents' git config is left alone" pr list
 
 if [ "$fail" -eq 0 ]; then echo "identity: all cases passed"; else echo "identity: FAILURES"; fi
 exit "$fail"
