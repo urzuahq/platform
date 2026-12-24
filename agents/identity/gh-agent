@@ -4,7 +4,48 @@
 # --repo argument names, the current checkout's urzuahq origin, or else every
 # repository the App is installed on.
 # usage: gh-agent <gh args...>
+#
+# It refuses to run while the agents' git config names a credential helper other
+# than the App's, since git would then push as that helper's login. `gh auth
+# setup-git` writes one, whatever the file's mode, and `login` and `refresh`
+# offer to, so they are refused here too. A refusal never prints a helper, which
+# can hold a password.
 set -euo pipefail
+
+refuse() { echo "gh-agent: $1" >&2; exit 2; }
+
+if [ "${1:-}" = auth ]; then
+  for a in "$@"; do
+    case "$a" in
+      setup-git | login | refresh)
+        refuse "'gh auth $a' can replace the App's git credential helper with a personal login; it is not needed here" ;;
+    esac
+  done
+fi
+
+gitconfig="${URZUAHQ_AGENTS_GITCONFIG:-$HOME/.config/urzuahq-agents/gitconfig}"
+restore="restore it as agents/identity/README.md shows"
+if [ -f "$gitconfig" ]; then
+  helpers() { git config --file "$gitconfig" --includes -z --get-regexp '^credential\.(.*\.)?helper$'; }
+  helpers >/dev/null 2>&1 || [ "$?" -eq 1 ] || refuse "cannot read $gitconfig; $restore"
+  app=0
+  # Each entry is its key, a newline and its value; an empty value clears the helpers before it.
+  while IFS= read -r -d '' entry; do
+    key="${entry%%$'\n'*}"
+    helper=""
+    [ "$key" = "$entry" ] || helper="${entry#*$'\n'}"
+    if [ -z "$helper" ]; then
+      case "$key" in credential.helper | credential.https://github.com*) app=0 ;; esac
+    elif [[ "$helper" =~ ^/[A-Za-z0-9._/@+-]*/git-credential-urzuahq-agents$ ]]; then
+      app=1
+    else
+      refuse "$gitconfig, or a file it includes, names a credential helper that is not the App's, so git can push as another login; $restore"
+    fi
+  done < <(helpers)
+  [ "$app" -eq 1 ] || refuse "$gitconfig leaves git without the App's credential helper; $restore"
+elif [ "${GIT_CONFIG_GLOBAL:-}" = "$gitconfig" ]; then
+  refuse "$gitconfig is missing, though GIT_CONFIG_GLOBAL names it; $restore"
+fi
 
 mint="${URZUAHQ_AGENTS_MINT:-$(dirname "$(readlink -f "$0")")/mint-token}"
 
