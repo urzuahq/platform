@@ -58,21 +58,22 @@ expect() { # want-exit description got want-calls (lines joined by |)
 }
 
 all="run --trigger ci records"
+pr="run --trigger ci --base origin/main records"
 run "$tmp/full"; got=$?
 expect 0 "a push checks every record only" "$got" "$all"
 
 run "$tmp/full" BASE_REF=main; got=$?
-expect 0 "a pull request also checks the change against its base" "$got" "$all|run --trigger push --base origin/main records"
+expect 0 "a pull request also checks the change against its base" "$got" "$pr|run --trigger push --base origin/main records"
 
 run "$tmp/full" BASE_REF=main ACTORS=true PR_NUMBER=7; got=$?
-expect 0 "actors are written and passed on a base run" "$got" "$all|run --trigger push --base origin/main --actors $tmp/out/actors.json records"
+expect 0 "actors are written and passed on a base run" "$got" "$pr|run --trigger push --base origin/main --actors $tmp/out/actors.json records"
 jq -e '.pr_author == "alice"' "$tmp/out/actors.json" >/dev/null || { echo "  FAIL  the actors file names the author"; fail=1; }
 
 run "$tmp/full" BASE_REF=main ACTORS=true PR_NUMBER=7 GH_DOWN=1; got=$?
-expect 0 "an unreadable API runs without actors, for urzua to judge" "$got" "$all|run --trigger push --base origin/main records"
+expect 0 "an unreadable API runs without actors, for urzua to judge" "$got" "$pr|run --trigger push --base origin/main records"
 
 run "$tmp/full" BASE_REF=main ACTORS=true; got=$?
-expect 0 "actors without a pull request number write no actors file" "$got" "$all|run --trigger push --base origin/main records"
+expect 0 "actors without a pull request number write no actors file" "$got" "$pr|run --trigger push --base origin/main records"
 
 queued="$all|run --trigger push --base $queue_base records"
 
@@ -104,19 +105,19 @@ run "$tmp/shallow" EVENT=merge_group QUEUE_BASE="$queue_base"; got=$?
 expect 2 "a merge-group run refuses a shallow checkout" "$got" ""
 
 run "$tmp/full" EVENT=pull_request BASE_REF=main; got=$?
-expect 0 "a pull_request event checks the change too" "$got" "$all|run --trigger push --base origin/main records"
+expect 0 "a pull_request event checks the change too" "$got" "$pr|run --trigger push --base origin/main records"
 
 run "$tmp/full" BASE_REF=main CHECK=urzua; got=$?
-expect 0 "the check name is passed through" "$got" "run --trigger ci urzua|run --trigger push --base origin/main urzua"
+expect 0 "the check name is passed through" "$got" "run --trigger ci --base origin/main urzua|run --trigger push --base origin/main urzua"
 
 run "$tmp/full" BASE_REF=main BASE_EXIT=1; got=$?
-expect 1 "blocking findings on the change fail the gate" "$got" "$all|run --trigger push --base origin/main records"
+expect 1 "blocking findings on the change fail the gate" "$got" "$pr|run --trigger push --base origin/main records"
 
 run "$tmp/full" BASE_REF=main ALL_EXIT=1; got=$?
-expect 1 "blocking findings over every record fail the gate, and the base run still runs" "$got" "$all|run --trigger push --base origin/main records"
+expect 1 "blocking findings over every record fail the gate, and the base run still runs" "$got" "$pr|run --trigger push --base origin/main records"
 
 run "$tmp/full" BASE_REF=main ALL_EXIT=2 BASE_EXIT=1; got=$?
-expect 2 "a run that could not run outranks blocking findings" "$got" "$all|run --trigger push --base origin/main records"
+expect 2 "a run that could not run outranks blocking findings" "$got" "$pr|run --trigger push --base origin/main records"
 
 run "$tmp/full" ALL_EXIT=3; got=$?
 expect 2 "an unexpected exit is not a pass" "$got" "$all"
@@ -125,7 +126,7 @@ noop='{"severity":"error","rule":"no-op","message":"records examined nothing"}'
 crashed='{"severity":"error","rule":"no-op","message":"records exited with code 1 and examined nothing"}'
 decider='{"severity":"error","rule":"urzua/diff.decider-required","message":"no approval"}'
 seen='{"examined":{"files":5},"findings":[]}'
-both="$all|run --trigger push --base origin/main records"
+both="$pr|run --trigger push --base origin/main records"
 
 run "$tmp/full" BASE_REF=main BASE_EXIT=1 BASE_JSON="{\"findings\":[$noop]}" ALL_JSON="$seen"; got=$?
 expect 0 "a change touching no record passes when every record was checked" "$got" "$both"
@@ -188,6 +189,20 @@ expect 2 "in the queue a run that could not run is not set aside" "$got" "$queue
 
 run "$tmp/full" EVENT=merge_group QUEUE_BASE="$queue_base" BASE_EXIT=1 BASE_JSON="{\"findings\":[$noop]}" ALL_JSON="$seen"; got=$?
 expect 0 "in the queue a change touching no record passes when every record was checked" "$got" "$queued"
+
+run "$tmp/full" DEFAULT_BRANCH=main; got=$?
+expect 0 "a push names the default branch as the base" "$got" "$pr"
+
+run "$tmp/full" DEFAULT_BRANCH=nope; got=$?
+expect 0 "a default branch missing from the checkout is left to garita" "$got" "$all"
+
+git clone -q "file://$tmp/origin" "$tmp/two"
+git -C "$tmp/two" update-ref refs/remotes/origin/release HEAD~1
+run "$tmp/two" EVENT=pull_request BASE_REF=release DEFAULT_BRANCH=main; got=$?
+expect 0 "a pull request's own base branch wins over the default branch in both runs" "$got" "run --trigger ci --base origin/release records|run --trigger push --base origin/release records"
+
+run "$tmp/full" EVENT=merge_group BASE_REF=nope DEFAULT_BRANCH=main QUEUE_BASE="$queue_base"; got=$?
+expect 0 "a merge-group run names the default branch over every record and the parent over the change" "$got" "$pr|run --trigger push --base $queue_base records"
 
 run "$tmp/shallow" BASE_REF=main; got=$?
 expect 2 "a shallow checkout is refused before garita runs" "$got" ""

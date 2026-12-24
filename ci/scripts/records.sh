@@ -11,6 +11,8 @@
 #
 #   EVENT     the event name
 #   BASE_REF  the base branch name, empty on a push; a merge-group run ignores it
+#   DEFAULT_BRANCH  the repository's default branch, the base of a run with no
+#             base branch of its own
 #   QUEUE_BASE  merge_group.base_sha, which must be an ancestor of that parent
 #   CHECK     the garita check that runs urzua (default records)
 #   ACTORS    "true" writes the actors file for diff.decider-required
@@ -60,6 +62,16 @@ if [ -z "$queue" ] && [ -n "$base_arg" ] && ! git rev-parse --verify --quiet "re
   exit 2
 fi
 
+# garita picks a base for the run over every record too, to judge the change's
+# class, and stops when it finds both origin/main and origin/master, so the
+# branch is always named when it is known.
+ci_args=()
+if [ -z "$queue" ] && [ -n "$base_arg" ]; then
+  ci_args=(--base "$base_arg")
+elif [ -n "${DEFAULT_BRANCH:-}" ] && git rev-parse --verify --quiet "refs/remotes/origin/$DEFAULT_BRANCH^{commit}" >/dev/null; then
+  ci_args=(--base "origin/$DEFAULT_BRANCH")
+fi
+
 # Exits 0 when every blocking finding in the report is garita's zero-exit no-op,
 # or its verdict that the class went unmet because this check examined nothing.
 only_empty() {
@@ -79,7 +91,7 @@ only_approval() {
 }
 
 codes=()
-garita run --trigger ci "$check" >"$out/all.json"
+garita run --trigger ci ${ci_args[@]+"${ci_args[@]}"} "$check" >"$out/all.json"
 all_code=$?
 codes+=("garita run --trigger ci:$all_code")
 cat "$out/all.json"
