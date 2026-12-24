@@ -78,8 +78,9 @@ them can mint for every repository the App is installed on.
 
    Never run `gh auth setup-git` or `gh auth login` with this config active: `gh` replaces the
    helper with its own login, and every push after that is recorded as the maintainer's. A read-only
-   file doesn't stop it. `gh-agent` refuses both commands and checks the file on every run. To see who
-   pushed, read `gh-agent api "repos/urzuahq/<repo>/activity"`.
+   file doesn't stop it. `gh-agent` refuses both commands and checks the file, with any it includes,
+   on every run. It can't see a shell where `GIT_CONFIG_GLOBAL` isn't set, or a repository's own
+   `credential.helper`. To see who pushed, read `gh-agent api "repos/urzuahq/<repo>/activity"`.
 
    Each commit carries a `Requested-by:` trailer naming the person who directed the agent
    (garita RFC-5 §3).

@@ -164,7 +164,7 @@ helper_config() { # helper values, one per argument
 guarded() { # want-exit description gh-args...
   local want="$1" desc="$2" got; shift 2
   : > "$tmp/minted"
-  URZUAHQ_AGENTS_GITCONFIG="$gc" ga "$tmp/repo" "$@" >/dev/null 2>"$tmp/err"; got=$?
+  URZUAHQ_AGENTS_GITCONFIG="$gc" ga "$tmp/repo" "$@" >"$tmp/said" 2>"$tmp/err"; got=$?
   if [ "$got" -eq "$want" ] && { [ "$want" -eq 0 ] || { [ -s "$tmp/err" ] && [ ! -s "$tmp/minted" ]; }; }; then ok "gh-agent: $desc"
   else bad "gh-agent: $desc (want exit $want, got $got; $(cat "$tmp/err"))"; fi
 }
@@ -184,9 +184,40 @@ guarded 2 "an unreadable config is refused" pr list
 helper_config "" "$here/git-credential-urzuahq-agents"
 guarded 2 "auth setup-git is refused" auth setup-git
 guarded 2 "auth login is refused" auth login
+guarded 2 "auth refresh is refused" auth refresh
+guarded 2 "auth setup-git is refused behind a flag" auth --hostname=github.com setup-git
 guarded 0 "auth status still runs" auth status
+guarded 0 "a word like login outside auth is no matter" pr create --title "auth login"
+
+secret=ghp_planted0123456789
+helper_config "" "\"!f() { echo username=me; echo password=$secret; }; f\""
+guarded 2 "a helper holding a password is refused" pr list
+grep -q "$secret" "$tmp/err" "$tmp/said" && bad "gh-agent: a refusal prints the helper" || ok "gh-agent: a refusal does not print the helper"
+
+helper_config "" "\"$here/git-credential-urzuahq-agents; !gh auth git-credential #/git-credential-urzuahq-agents\""
+guarded 2 "a command that only ends in the App helper's name is refused" pr list
+
+helper_config "" "$here/git-credential-urzuahq-agents" ""
+guarded 2 "an empty helper after the App's is refused" pr list
+helper_config "" "$here/git-credential-urzuahq-agents"
+printf '[credential "https://gist.github.com"]\n\thelper =\n' >> "$gc"
+guarded 0 "an empty helper for another host is accepted" pr list
+
+helper_config "" "$here/git-credential-urzuahq-agents"
+mv "$gc" "$tmp/included"
+printf '[include]\n\tpath = included\n' > "$gc"
+guarded 0 "the App's helper in an included file is accepted" pr list
+printf '[credential "https://github.com"]\n\thelper = store\n' > "$tmp/personal"
+{ printf '[include]\n\tpath = personal\n'; cat "$tmp/included"; } > "$gc"
+guarded 2 "a personal helper in an included file is refused" pr list
+helper_config "" "$here/git-credential-urzuahq-agents"
+printf '[include]\n\tpath = no-such-file\n' >> "$gc"
+guarded 0 "an include of a file that isn't there is accepted, as git does" pr list
+
 rm -f "$gc"
 guarded 0 "a host with no agents' git config is left alone" pr list
+GIT_CONFIG_GLOBAL="$gc" guarded 2 "a missing config that GIT_CONFIG_GLOBAL names is refused" pr list
+GIT_CONFIG_GLOBAL=/dev/null guarded 0 "a missing config that GIT_CONFIG_GLOBAL does not name is left alone" pr list
 
 if [ "$fail" -eq 0 ]; then echo "identity: all cases passed"; else echo "identity: FAILURES"; fi
 exit "$fail"
