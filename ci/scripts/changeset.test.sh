@@ -68,6 +68,16 @@ touch_src_modify_fragment() { echo 2 >> src/app.rs; echo 2 >> .changeset/old.md;
 move_out() { mkdir -p elsewhere && git mv src/app.rs elsewhere/app.rs; }
 touch_axb() { echo 2 >> axb/f; }
 touch_ab() { echo 2 >> a.b/f; }
+move_submodule() {
+  printf '[submodule "s"]\n\tpath = src/s\n\turl = ./s\n\tignore = all\n' > .gitmodules
+  git add .gitmodules
+  git update-index --add --cacheinfo 160000,1111111111111111111111111111111111111111,src/s
+  git commit -q -m submodule
+  git push -q origin pr:main
+  git update-index --cacheinfo 160000,2222222222222222222222222222222222222222,src/s
+  git commit -q -m move
+  mkdir -p src/s
+}
 drop_origin_ref() { git update-ref -d refs/remotes/origin/main; }
 
 rp=$'src/\n'
@@ -83,6 +93,7 @@ expect 0 "comment and blank lines ignored" "no release path touched" touch_src '
 expect 1 "a modified fragment is not an added one" "knope document-change" touch_src_modify_fragment "$rp"
 expect 1 "a fragment in a subdirectory does not count" "knope document-change" touch_src_nested_md "$rp"
 expect 1 "a comment line is not a prefix, a real one still is" "src/" touch_src '# docs/\n\nsrc/\n'
+expect 1 "a moved submodule in a release path that the settings ignore" "src/" move_submodule "$rp"
 expect 2 "gh failing" "could not read the labels" touch_src "$rp" "" 1
 expect 0 "gh is not called when no release path is touched" "no release path touched" touch_docs "$rp" "" 1
 expect 0 "origin/<base> missing is fetched" "no release path touched" touch_docs "$rp" "" "" drop_origin_ref

@@ -32,10 +32,11 @@ fi
 range="origin/$base...HEAD"
 
 # --no-renames lists both sides of a rename, so a move out of a release path counts.
+# A repository's settings can leave a submodule out of a diff, so ask for them.
 changed=()
 while IFS= read -r -d '' path; do
   changed+=("$path")
-done < <(git diff --no-renames --name-only -z "$range")
+done < <(git diff --no-renames --ignore-submodules=none --name-only -z "$range")
 
 touched=""
 while IFS= read -r prefix || [ -n "$prefix" ]; do
@@ -61,7 +62,7 @@ while IFS= read -r -d '' path; do
     "$dir"/*/*) ;;
     "$dir"/*.md) fragment="$path"; break ;;
   esac
-done < <(git diff --no-renames --name-only --diff-filter=A -z "$range")
+done < <(git diff --no-renames --ignore-submodules=none --name-only --diff-filter=A -z "$range")
 
 if [ -n "$fragment" ]; then
   echo "changeset: fragment added: $fragment"
