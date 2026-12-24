@@ -78,6 +78,7 @@ move_submodule() {
   git commit -q -m move
   mkdir -p src/s
 }
+cut_history() { git checkout -q --orphan alone && git commit -q -m alone; }
 drop_origin_ref() { git update-ref -d refs/remotes/origin/main; }
 
 rp=$'src/\n'
@@ -97,6 +98,7 @@ expect 1 "a moved submodule in a release path that the settings ignore" "src/" m
 expect 2 "gh failing" "could not read the labels" touch_src "$rp" "" 1
 expect 0 "gh is not called when no release path is touched" "no release path touched" touch_docs "$rp" "" 1
 expect 0 "origin/<base> missing is fetched" "no release path touched" touch_docs "$rp" "" "" drop_origin_ref
+expect 2 "a checkout without the shared history, as a shallow one" "fetch-depth: 0" touch_src "$rp" "" "" cut_history
 PATHS_FILE="$tmp/missing" expect 2 "a missing release-paths file" "no release-paths file" touch_src "$rp"
 BASE=nope expect 2 "a base ref that cannot be resolved" "cannot" touch_src "$rp"
 

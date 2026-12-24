@@ -29,6 +29,8 @@ if ! git rev-parse --verify --quiet "refs/remotes/origin/$base^{commit}" >/dev/n
   git rev-parse --verify --quiet "refs/remotes/origin/$base^{commit}" >/dev/null \
     || die "cannot resolve origin/$base"
 fi
+git merge-base "origin/$base" HEAD >/dev/null \
+  || die "origin/$base and HEAD share no history here, so the change cannot be listed; use actions/checkout with fetch-depth: 0"
 range="origin/$base...HEAD"
 
 # --no-renames lists both sides of a rename, so a move out of a release path counts.
