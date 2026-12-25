@@ -9,9 +9,9 @@ schema_version: 1
 # maintainer on exactly the protected paths.
 #
 # Kept, and why:
-# - .garita/config.yaml, .github/CODEOWNERS: they hold this list. Without them
-#   one agent-merged change could drop a path below, and the next could change
-#   that path with no person.
+# - the garita and urzua configs, and CODEOWNERS wherever GitHub reads it: they
+#   hold this list. Without them one agent-merged change could drop a path below, and the
+#   next could change that path with no person.
 # - .github/workflows/*release* (and *Release*, *RELEASE*): the workflows that
 #   cut releases. A tag or published artifact can't be recalled. Other
 #   workflows merge once every required check is green on the head and an
@@ -38,7 +38,10 @@ risk:
     - ".github/workflows/*Release*"
     - ".github/workflows/*RELEASE*"
     - ".github/CODEOWNERS"
+    - "CODEOWNERS"
+    - "docs/CODEOWNERS"
     - ".garita/config.yaml"
+    - ".urzua/config.yaml"
     - "ci/**/*release*"
     - "ci/**/*release*/**"
     - "ci/**/*secret*"

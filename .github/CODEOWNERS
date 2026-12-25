@@ -5,7 +5,10 @@
 /.github/workflows/*Release* @beauwilliams
 /.github/workflows/*RELEASE* @beauwilliams
 /.github/CODEOWNERS  @beauwilliams
+/CODEOWNERS          @beauwilliams
+/docs/CODEOWNERS     @beauwilliams
 /.garita/config.yaml @beauwilliams
+/.urzua/config.yaml  @beauwilliams
 /ci/**/*release*     @beauwilliams
 /ci/**/*secret*      @beauwilliams
 /ci/actions/homebrew-bump/  @beauwilliams
