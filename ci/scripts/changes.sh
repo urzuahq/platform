@@ -82,6 +82,7 @@ reasons=()
 
 files=()
 deleted=0
+submodule=0
 if [ -z "$base" ] || [[ "$base" =~ ^0+$ ]]; then
   [ "$mode" = fast ] && die "a pull_request event needs BASE_SHA, the pull request's base commit"
   reasons+=("no base commit to measure the change from")
@@ -100,10 +101,13 @@ else
     diff_args=("$base...HEAD")
   fi
   # --no-renames shows a rename as a deletion and an addition, so both count.
-  diff_out=$(git diff --no-renames --name-status -z "${diff_args[@]}" | tr '\0' '\n') \
+  # A repository's settings can leave a submodule out of a diff, so ask for them.
+  diff_out=$(git diff --no-renames --ignore-submodules=none --raw -z "${diff_args[@]}" | tr '\0' '\n') \
     || die "git diff against $base failed"
-  while IFS= read -r status && IFS= read -r path; do
+  # Each entry is ":<old mode> <new mode> <old id> <new id> <status>", then its path.
+  while read -r old_mode new_mode _ _ status && IFS= read -r path; do
     [ "${status:0:1}" = D ] && deleted=1
+    if [ "$old_mode" = :160000 ] || [ "$new_mode" = 160000 ]; then submodule=1; fi
     files+=("$path")
   done <<< "$diff_out"
   if [ "${WORKTREE:-}" = true ]; then
@@ -114,6 +118,7 @@ else
 fi
 
 [ "$deleted" -eq 1 ] && reasons+=("a file is deleted or renamed")
+[ "$submodule" -eq 1 ] && reasons+=("a submodule changed")
 [ "${#files[@]}" -gt "$MAX_FILES" ] && reasons+=("${#files[@]} files changed, more than $MAX_FILES")
 
 globs=("${FULL_FALLBACK_GLOBS[@]}")

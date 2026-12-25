@@ -20,7 +20,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 die() { echo "presubmit: $*" >&2; exit 2; }
 
-base=origin/main
+base=refs/remotes/origin/main
 workspace=""
 leak_prefix=""
 checks=()

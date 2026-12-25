@@ -166,6 +166,23 @@ new_repo rust
 change Cargo.toml docs/readme.md
 run EVENT=pull_request BASE_SHA="$base" WORKING_DIRECTORY=rust; expect "a Cargo.toml outside the workspace is not its root" $? 0 fast false ""
 
+submodule() { # path, commit id: a submodule at that commit, which the repository's settings ignore
+  printf '[submodule "s"]\n\tpath = %s\n\turl = ./s\n\tignore = all\n' "$1" > "$repo/.gitmodules"
+  g add .gitmodules
+  g update-index --add --cacheinfo "160000,$2,$1"
+  g commit -q -m submodule
+}
+old_id=1111111111111111111111111111111111111111
+new_id=2222222222222222222222222222222222222222
+for at in vendor/s crates/a/s; do
+  new_repo ""
+  submodule "$at" "$old_id"
+  base=$(g rev-parse HEAD)
+  submodule "$at" "$new_id"
+  ws; expect "a moved submodule at $at that the settings ignore falls back to full" $? 0 fast true ""
+  grep -qx "$at" "$tmp/out" || { echo "  FAIL  the moved submodule at $at is listed"; fail=1; }
+done
+
 new_repo ""
 echo y >> "$repo/crates/a/src/lib.rs"
 echo y > "$repo/crates/c/src/new.rs"

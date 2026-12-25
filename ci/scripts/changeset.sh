@@ -29,13 +29,17 @@ if ! git rev-parse --verify --quiet "refs/remotes/origin/$base^{commit}" >/dev/n
   git rev-parse --verify --quiet "refs/remotes/origin/$base^{commit}" >/dev/null \
     || die "cannot resolve origin/$base"
 fi
-range="origin/$base...HEAD"
+git merge-base "refs/remotes/origin/$base" HEAD >/dev/null \
+  || die "origin/$base and HEAD share no history here, so the change cannot be listed; use actions/checkout with fetch-depth: 0"
+# A full ref, since a tag or a branch can also be called origin/<base>.
+range="refs/remotes/origin/$base...HEAD"
 
 # --no-renames lists both sides of a rename, so a move out of a release path counts.
+# A repository's settings can leave a submodule out of a diff, so ask for them.
 changed=()
 while IFS= read -r -d '' path; do
   changed+=("$path")
-done < <(git diff --no-renames --name-only -z "$range")
+done < <(git diff --no-renames --ignore-submodules=none --name-only -z "$range")
 
 touched=""
 while IFS= read -r prefix || [ -n "$prefix" ]; do
@@ -61,7 +65,7 @@ while IFS= read -r -d '' path; do
     "$dir"/*/*) ;;
     "$dir"/*.md) fragment="$path"; break ;;
   esac
-done < <(git diff --no-renames --name-only --diff-filter=A -z "$range")
+done < <(git diff --no-renames --ignore-submodules=none --name-only --diff-filter=A -z "$range")
 
 if [ -n "$fragment" ]; then
   echo "changeset: fragment added: $fragment"

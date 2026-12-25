@@ -107,6 +107,15 @@ run "${ok1[@]}" "${bad[@]}" "${ok3[@]}"; expect "a failing check fails presubmit
 if [ "$(paste -sd' ' "$tmp/checks")" = "one two three" ]; then echo "  ok    every check runs, in order"; else echo "  FAIL  every check runs, in order ($(paste -sd' ' "$tmp/checks" 2>/dev/null))"; fail=1; fi
 run "${ok1[@]}" "${ok3[@]}"; expect "passing checks without a workspace pass" $? 0 none
 
+new_repo
+change rust/crates/c/src/lib.rs
+g tag origin/main HEAD
+run --check true
+if grep -q 'files=1 ' "$tmp/stdout"; then
+  echo "  ok    a tag that takes origin/main's name does not hide the change"
+else
+  echo "  FAIL  a tag that takes origin/main's name hides the change"; sed 's/^/          /' "$tmp/stdout"; fail=1
+fi
 run --base origin/nope; expect "a missing base cannot be judged" $? 2
 run --workspace rust; expect "a workspace without a leak prefix is refused" $? 2
 run --bogus x; expect "an unknown argument is refused" $? 2

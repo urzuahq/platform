@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The records gate (RFC-1 R10): garita runs the repository's urzua check twice,
 # as `urzua check` over every record and, with a base branch, as
-# `urzua check --base origin/<base>` over the change, with the pull request's
+# `urzua check --base refs/remotes/origin/<base>` over the change, with the pull request's
 # actors when asked. Both reports are printed; either failing fails the gate.
 # A merge-group run checks the queued pull request's change against its parent
 # in the group, the commit holding `main` and every pull request ahead of it, so
@@ -11,6 +11,8 @@
 #
 #   EVENT     the event name
 #   BASE_REF  the base branch name, empty on a push; a merge-group run ignores it
+#   DEFAULT_BRANCH  the repository's default branch, the base of a run with no
+#             base branch of its own
 #   QUEUE_BASE  merge_group.base_sha, which must be an ancestor of that parent
 #   CHECK     the garita check that runs urzua (default records)
 #   ACTORS    "true" writes the actors file for diff.decider-required
@@ -33,7 +35,8 @@ if [ "${EVENT:-}" = merge_group ]; then
   [ -n "${QUEUE_BASE:-}" ] || { echo "records: a merge-group run needs QUEUE_BASE, the queue's base commit" >&2; exit 2; }
   base_arg="HEAD^1"
 elif [ -n "${BASE_REF:-}" ]; then
-  base_arg="origin/$BASE_REF"
+  # A full ref, since a tag or a branch can also be called origin/<base>.
+  base_arg="refs/remotes/origin/$BASE_REF"
 fi
 check="${CHECK:-records}"
 out="${OUT:?OUT is required}"
@@ -55,9 +58,19 @@ if [ -n "$queue" ]; then
   fi
   base_arg="$parent"
 fi
-if [ -z "$queue" ] && [ -n "$base_arg" ] && ! git rev-parse --verify --quiet "refs/remotes/$base_arg^{commit}" >/dev/null; then
+if [ -z "$queue" ] && [ -n "$base_arg" ] && ! git rev-parse --verify --quiet "$base_arg^{commit}" >/dev/null; then
   echo "records: base branch $base_arg is not in the checkout; use actions/checkout with fetch-depth: 0" >&2
   exit 2
+fi
+
+# garita picks a base for the run over every record too, to judge the change's
+# class, and stops when it finds both origin/main and origin/master, so the
+# branch is always named when it is known.
+ci_args=()
+if [ -z "$queue" ] && [ -n "$base_arg" ]; then
+  ci_args=(--base "$base_arg")
+elif [ -n "${DEFAULT_BRANCH:-}" ] && git rev-parse --verify --quiet "refs/remotes/origin/$DEFAULT_BRANCH^{commit}" >/dev/null; then
+  ci_args=(--base "refs/remotes/origin/$DEFAULT_BRANCH")
 fi
 
 # Exits 0 when every blocking finding in the report is garita's zero-exit no-op,
@@ -79,7 +92,7 @@ only_approval() {
 }
 
 codes=()
-garita run --trigger ci "$check" >"$out/all.json"
+garita run --trigger ci ${ci_args[@]+"${ci_args[@]}"} "$check" >"$out/all.json"
 all_code=$?
 codes+=("garita run --trigger ci:$all_code")
 cat "$out/all.json"
