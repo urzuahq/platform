@@ -145,7 +145,8 @@ jobs:
       - run: echo "v1.1.0 9e35d452b65d7c0108a2a7374662531dc2bbc66f" > "$RUNNER_TEMP/VERSION"
       - run: ci/scripts/contract-pin.sh kit-v1.1.0/schemas "$RUNNER_TEMP/VERSION" "$RUNNER_TEMP/kit"
 
-  # The one required check (RFC-1 R1), run through the action callers use.
+  # The one required check (RFC-1 R1), run through the tagged action, as callers
+  # do. A change to ci-gate takes effect here once a tag has it and this pin moves.
   ci:
     name: ci
     needs: [scripts, changes, workflow-lint, tagged-actions, tagged-changeset, records, installers, installers-macos, contract-pin]
@@ -153,11 +154,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: ci
-      - uses: ./ci/actions/ci-gate
+      - uses: urzuahq/platform/ci/actions/ci-gate@019c62213e5d584ec55500cb858d47616bf6a99b # v0.11.6
         with:
           needs: ${{ toJSON(needs) }}
           allow-skipped: ${{ github.event_name == 'push' && 'tagged-changeset' || github.event_name == 'pull_request' && 'installers-macos' || 'tagged-changeset,installers-macos' }}
