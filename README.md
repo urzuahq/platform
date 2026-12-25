@@ -9,7 +9,7 @@ must do, what is shared from here, and how a project adopts it.
 
 | Unit | Kind | What it does |
 |---|---|---|
-| `ci/actions/ci-gate` | action | The one required check, `ci`: red unless every job it needs succeeded (R1) |
+| `ci/actions/ci-gate` | action | The one required check, `ci`: red unless every job it needs succeeded (R1) and a pull request targets the default branch |
 | `ci/actions/workflow-lint` | action | Holds a repository's workflows to R1, R2, R4 and R5 |
 | `ci/actions/changes` | action | Which lane a run takes, fast on a pull request and full in the merge queue and on `main`, with the changed files and touched Cargo packages (R13) |
 | `ci/actions/changeset` | action | A pull request touching a release path adds a changeset or carries `no-changeset` (R6) |

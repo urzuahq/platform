@@ -2,7 +2,9 @@ name: ci gate
 description: >-
   The verdict of a repository's one required check: fails unless every job the
   gate job needs succeeded. A failure, a cancellation, a skip and a missing
-  result are all red, except skips of the jobs named in allow-skipped.
+  result are all red, except skips of the jobs named in allow-skipped. A pull
+  request into any branch but the default one is red as well, until it is
+  retargeted and then pushed to or reopened.
 
 inputs:
   needs:
@@ -23,5 +25,8 @@ runs:
       env:
         NEEDS: ${{ inputs.needs }}
         ALLOW_SKIPPED: ${{ inputs.allow-skipped }}
+        EVENT: ${{ github.event_name }}
+        BASE_REF: ${{ github.base_ref }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         GATE: ${{ github.action_path }}/../../scripts/ci-gate.sh
       run: '"$GATE" --allow-skipped "$ALLOW_SKIPPED"'
