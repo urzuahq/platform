@@ -74,7 +74,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: urzuahq/platform/ci/actions/changeset@21886db0427ea52c580734377df87e3ee8f5cb36 # v0.6.0
+      - uses: urzuahq/platform/ci/actions/changeset@1fd7ead8283645a52c410cc7f71c5c889ec21521 # v0.11.8
         with:
           release-paths: ci/scripts/fixtures/changeset/release-paths
 
