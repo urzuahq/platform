@@ -29,6 +29,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: urzuahq/platform/ci/actions/ci-gate@736dd7eb5905e2e0e9d5dc5fe5d1f27497c1e3cf # v0.11.0
+      - uses: urzuahq/platform/ci/actions/ci-gate@1fd7ead8283645a52c410cc7f71c5c889ec21521 # v0.11.8
         with:
           needs: ${{ toJSON(needs) }}

@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: urzuahq/platform/ci/actions/ci-gate@21886db0427ea52c580734377df87e3ee8f5cb36 # v0.6.0
+      - uses: urzuahq/platform/ci/actions/ci-gate@1fd7ead8283645a52c410cc7f71c5c889ec21521 # v0.11.8
         with:
           needs: '{"checks":{"result":"success"},"workflow-lint":{"result":"success"},"changeset":{"result":"skipped"}}'
           allow-skipped: changeset
@@ -74,7 +74,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: urzuahq/platform/ci/actions/changeset@21886db0427ea52c580734377df87e3ee8f5cb36 # v0.6.0
+      - uses: urzuahq/platform/ci/actions/changeset@1fd7ead8283645a52c410cc7f71c5c889ec21521 # v0.11.8
         with:
           release-paths: ci/scripts/fixtures/changeset/release-paths
 
@@ -154,7 +154,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: urzuahq/platform/ci/actions/ci-gate@019c62213e5d584ec55500cb858d47616bf6a99b # v0.11.6
+      - uses: urzuahq/platform/ci/actions/ci-gate@1fd7ead8283645a52c410cc7f71c5c889ec21521 # v0.11.8
         with:
           needs: ${{ toJSON(needs) }}
           allow-skipped: ${{ github.event_name == 'push' && 'tagged-changeset' || github.event_name == 'pull_request' && 'installers-macos' || 'tagged-changeset,installers-macos' }}

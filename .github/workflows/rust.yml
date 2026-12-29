@@ -123,7 +123,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - uses: urzuahq/platform/ci/actions/install-cargo-tools@9920359e1ad9b3a9a21bf81e13b783280dfd0f64 # v0.7.0
+      - uses: urzuahq/platform/ci/actions/install-cargo-tools@1fd7ead8283645a52c410cc7f71c5c889ec21521 # v0.11.8
       - run: cargo machete
       - run: cargo deny check
 
@@ -311,8 +311,8 @@ jobs:
         with:
           workspaces: ${{ inputs.working-directory }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: urzuahq/platform/ci/actions/install-nextest@9920359e1ad9b3a9a21bf81e13b783280dfd0f64 # v0.7.0
-      - uses: urzuahq/platform/ci/actions/rust-tests@9920359e1ad9b3a9a21bf81e13b783280dfd0f64 # v0.7.0
+      - uses: urzuahq/platform/ci/actions/install-nextest@1fd7ead8283645a52c410cc7f71c5c889ec21521 # v0.11.8
+      - uses: urzuahq/platform/ci/actions/rust-tests@1fd7ead8283645a52c410cc7f71c5c889ec21521 # v0.11.8
         with:
           working-directory: ${{ inputs.working-directory }}
           leak-prefix: ${{ inputs.leak-prefix }}
@@ -328,7 +328,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: urzuahq/platform/ci/actions/ci-gate@9920359e1ad9b3a9a21bf81e13b783280dfd0f64 # v0.7.0
+      - uses: urzuahq/platform/ci/actions/ci-gate@1fd7ead8283645a52c410cc7f71c5c889ec21521 # v0.11.8
         with:
           needs: ${{ toJSON(needs) }}
           allow-skipped: ${{ inputs.mode == 'fast' && 'test' || '' }}
