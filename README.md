@@ -24,7 +24,7 @@ must do, what is shared from here, and how a project adopts it.
 Call a unit at the full commit SHA of a tag, with the tag in a comment:
 
 ```yaml
-- uses: urzuahq/platform/ci/actions/ci-gate@<40-hex-sha> # v0.6.0
+- uses: urzuahq/platform/ci/actions/ci-gate@<40-hex-sha> # v0.11.8
 ```
 
 Never a branch or a bare tag. Tags never move.
